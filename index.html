@@ -318,19 +318,21 @@
       justify-content: space-between;
     }
     .lobby-input-row {
-      display: flex;
-      gap: 10px;
+      display: block;
+      width: 100%;
     }
     .lobby-input {
-      flex: 1;
-      padding: 12px 14px;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      padding: 14px 12px;
       border-radius: 10px;
       border: 1px solid #475569;
       background: #0f172a;
       color: #f8fafc;
-      font-size: 22px;
+      font-size: 26px;
       font-weight: 800;
-      letter-spacing: 4px;
+      letter-spacing: 8px;
       text-align: center;
     }
     .lobby-msg {
@@ -481,18 +483,17 @@
         <span class="ver-tag js-ver-tag"></span>
       </h1>
       <div class="lobby-input-row">
-        <input id="lobby-room-input" class="lobby-input" type="text" inputmode="numeric" maxlength="4" placeholder="4位房號" />
-        <button id="btn-check-room" class="btn-sm" type="button" style="padding:0 18px;background:#2563eb;">查詢空位</button>
+        <input id="lobby-room-input" class="lobby-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入 4 位房號" autocomplete="off" />
       </div>
       <div id="lobby-msg" class="lobby-msg">請輸入電腦畫面上嘅 4 位房號</div>
       <div class="slot-pick-grid">
         <button id="btn-pick-p1" class="slot-btn" type="button" disabled>
           <span>加入 1P（左）</span>
-          <span id="pick-p1-state" style="font-size:12px;opacity:0.85;">未查詢</span>
+          <span id="pick-p1-state" style="font-size:12px;opacity:0.85;">等待輸入</span>
         </button>
         <button id="btn-pick-p2" class="slot-btn" type="button" disabled>
           <span>加入 2P（右）</span>
-          <span id="pick-p2-state" style="font-size:12px;opacity:0.85;">未查詢</span>
+          <span id="pick-p2-state" style="font-size:12px;opacity:0.85;">等待輸入</span>
         </button>
       </div>
     </div>
@@ -501,10 +502,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=2.0.0"></script>
-  <script src="./js/config-guard.js?v=2.0.0"></script>
-  <script src="./js/network.js?v=2.0.0"></script>
-  <script src="./js/controller.js?v=2.0.0"></script>
+  <script src="./config.js?v=2.0.1"></script>
+  <script src="./js/config-guard.js?v=2.0.1"></script>
+  <script src="./js/network.js?v=2.0.1"></script>
+  <script src="./js/controller.js?v=2.0.1"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -807,18 +808,16 @@
         stP2.textContent = text;
       }
 
-      function checkRoom() {
-        const code = inputEl.value.trim();
-        if (!/^\d{4}$/.test(code)) {
-          msgEl.textContent = "請輸入 4 位數字房號";
-          resetSlots("未查詢");
-          return;
+      function checkRoom(code) {
+        if (stopLobbyWatch) {
+          stopLobbyWatch();
+          stopLobbyWatch = null;
         }
-        if (stopLobbyWatch) stopLobbyWatch();
         msgEl.textContent = `正在查詢房間 ${code} 空位...`;
         resetSlots("查詢中");
 
         stopLobbyWatch = PianoNetwork.watchRoomSlots(db, code, (info) => {
+          if (inputEl.value.trim() !== code) return;
           if (!info.exists) {
             msgEl.textContent = `找不到房間 ${code}，請核對電腦畫面上嘅房號`;
             resetSlots("房間不存在");
@@ -838,8 +837,28 @@
         });
       }
 
+      function handleRoomInput() {
+        const cleaned = inputEl.value.replace(/\D/g, "").slice(0, 4);
+        if (inputEl.value !== cleaned) inputEl.value = cleaned;
+
+        if (stopLobbyWatch) {
+          stopLobbyWatch();
+          stopLobbyWatch = null;
+        }
+
+        if (cleaned.length < 4) {
+          msgEl.textContent = cleaned.length === 0
+            ? "請輸入電腦畫面上嘅 4 位房號"
+            : `請輸入 4 位數字房號（仲差 ${4 - cleaned.length} 位）`;
+          resetSlots("等待輸入");
+          return;
+        }
+        checkRoom(cleaned);
+      }
+
       function joinSelected(player) {
         const code = inputEl.value.trim();
+        if (!/^\d{4}$/.test(code)) return;
         if (stopLobbyWatch) {
           stopLobbyWatch();
           stopLobbyWatch = null;
@@ -852,15 +871,11 @@
         startController(db, code, player, laneCount);
       }
 
-      document.getElementById("btn-check-room").onclick = checkRoom;
+      inputEl.oninput = handleRoomInput;
       btnP1.onclick = () => joinSelected(1);
       btnP2.onclick = () => joinSelected(2);
 
-      if (/^\d{4}$/.test(inputEl.value.trim())) {
-        checkRoom();
-      } else {
-        resetSlots("未查詢");
-      }
+      handleRoomInput();
     }
 
     (function bootApp() {
