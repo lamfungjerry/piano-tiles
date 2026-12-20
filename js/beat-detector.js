@@ -1,4 +1,97 @@
 (function () {
+  const MAJOR_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
+  const MINOR_INTERVALS = [0, 2, 3, 5, 7, 8, 10];
+
+  function freqToMidi(freq) {
+    if (!Number.isFinite(freq) || freq <= 0) return 60;
+    return Math.round(69 + 12 * (Math.log(freq / 440) / Math.LN2));
+  }
+
+  function clampPianoMidi(midi) {
+    let m = Math.round(midi);
+    while (m < 55) m += 12;
+    while (m > 84) m -= 12;
+    return m;
+  }
+
+  function detectScaleFromOnsets(onsets) {
+    const pcWeights = new Float64Array(12);
+    let hasMidi = false;
+    for (let i = 0; i < onsets.length; i++) {
+      const m = onsets[i].midi;
+      if (Number.isFinite(m) && m > 0) {
+        hasMidi = true;
+        pcWeights[((Math.round(m) % 12) + 12) % 12] += (onsets[i].strength || 1);
+      }
+    }
+    if (!hasMidi) {
+      return { root: 0, intervals: MAJOR_INTERVALS };
+    }
+
+    let bestRoot = 0;
+    let bestIntervals = MAJOR_INTERVALS;
+    let bestScore = -1;
+
+    for (let root = 0; root < 12; root++) {
+      [MAJOR_INTERVALS, MINOR_INTERVALS].forEach((intervals) => {
+        let score = 0;
+        for (let k = 0; k < intervals.length; k++) {
+          const pc = (root + intervals[k]) % 12;
+          const weightMul = (k === 0 || k === 4) ? 1.25 : 1.0;
+          score += pcWeights[pc] * weightMul;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestRoot = root;
+          bestIntervals = intervals;
+        }
+      });
+    }
+    return { root: bestRoot, intervals: bestIntervals };
+  }
+
+  function quantizeMidiToScale(midi, scale, lane, laneCount) {
+    const target = Number.isFinite(midi) && midi > 0
+      ? clampPianoMidi(midi)
+      : (60 + scale.root + Math.round((lane / Math.max(1, laneCount - 1)) * 12));
+
+    let bestMidi = target;
+    let bestDist = Infinity;
+    for (let oct = 48; oct <= 84; oct += 12) {
+      for (let i = 0; i < scale.intervals.length; i++) {
+        const cand = oct + ((scale.root + scale.intervals[i]) % 12);
+        if (cand < 55 || cand > 84) continue;
+        const d = Math.abs(cand - target);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMidi = cand;
+        }
+      }
+    }
+    return bestMidi;
+  }
+
+  function detectDominantMidiFromSpectrum(freqData, sampleRate, fftSize) {
+    if (!freqData || !sampleRate || !fftSize) return 60;
+    const binHz = sampleRate / fftSize;
+    const minBin = Math.max(2, Math.floor(130 / binHz));
+    const maxBin = Math.min(freqData.length - 1, Math.ceil(1150 / binHz));
+    let bestBin = -1;
+    let bestVal = 18;
+    for (let i = minBin; i <= maxBin; i++) {
+      // Slight preference for mid-range melody (240Hz-880Hz) over sub-bass rumble
+      const hz = i * binHz;
+      const weight = (hz >= 220 && hz <= 880) ? 1.15 : 0.9;
+      const score = freqData[i] * weight;
+      if (score > bestVal) {
+        bestVal = score;
+        bestBin = i;
+      }
+    }
+    if (bestBin < 0) return 60;
+    return clampPianoMidi(freqToMidi(bestBin * binHz));
+  }
+
   function estimateBpmFromOnsets(onsets) {
     const bpmMin = ConfigGuard.getConfig("BEAT_DETECTOR.BPM_MIN");
     const bpmMax = ConfigGuard.getConfig("BEAT_DETECTOR.BPM_MAX");
@@ -75,6 +168,7 @@
     const onsets = Array.isArray(opts.onsets) ? opts.onsets.slice().sort((a, b) => a.t - b.t) : [];
     const laneCount = opts.laneCount || 4;
     const diff = opts.difficulty || "Normal";
+    const scale = detectScaleFromOnsets(onsets);
 
     const minGapMs = diff === "Easy" ? 420 : diff === "Hard" ? 175 : 265;
     const strengthQuantile = diff === "Easy" ? 0.45 : diff === "Hard" ? 0.12 : 0.25;
@@ -125,12 +219,14 @@
         dur = Math.min(1300, Math.round(gapToNext * 0.65));
       }
 
-      notes.push({ t: Math.round(o.t), lane, dur });
+      const midi = quantizeMidiToScale(o.midi, scale, lane, laneCount);
+      notes.push({ t: Math.round(o.t), lane, dur, midi });
       prevLane = lane;
 
       if (diff === "Hard" && dur === 0 && (o.strength || 1) >= chordThreshold && i % 2 === 0) {
         const secondLane = (lane + 2) % laneCount;
-        notes.push({ t: Math.round(o.t), lane: secondLane, dur: 0 });
+        const harmonyMidi = quantizeMidiToScale(midi + 4, scale, secondLane, laneCount);
+        notes.push({ t: Math.round(o.t), lane: secondLane, dur: 0, midi: harmonyMidi });
       }
     }
 
@@ -238,10 +334,16 @@
               ? Math.min(1, (weightedBinSum / energySum) / (binEnd - binStart))
               : 0.5;
             const strength = Number((flux / Math.max(1, threshold)).toFixed(2));
+            const midi = detectDominantMidiFromSpectrum(
+              freqData,
+              audioCtx ? audioCtx.sampleRate : 44100,
+              fftSize
+            );
             onsets.push({
               t: Math.max(0, Math.round(songMs)),
               strength,
-              centroid: Number(centroid.toFixed(3))
+              centroid: Number(centroid.toFixed(3)),
+              midi
             });
 
             if (onProgress) {
@@ -308,7 +410,7 @@
         };
 
         if (onStatus) {
-          onStatus("capturing", "正在數碼直讀分頁音訊（1.0x 原速全曲捉拍，播完自動停，亦可隨時按停止並生成）...");
+          onStatus("capturing", "正在數碼直讀分頁音訊（1.0x 原速全曲捉拍＋偵測音高，播完自動停）...");
         }
 
         rafId = window.requestAnimationFrame(analyzeFrame);
@@ -327,6 +429,7 @@
   window.PianoBeatDetector = {
     estimateBpmFromOnsets,
     buildAutoChartFromOnsets,
-    createTabAudioCapture
+    createTabAudioCapture,
+    detectScaleFromOnsets
   };
 })();

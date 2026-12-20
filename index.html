@@ -655,7 +655,7 @@
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
-        <a href="./admin.html?v=4.2.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
+        <a href="./admin.html?v=4.2.1" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -807,7 +807,7 @@
       </div>
       <div class="ctrl-bar-group">
         <button id="btn-preview" class="btn-sm" type="button">下落: 開</button>
-        <button id="btn-sfx" class="btn-sm" type="button">音效: 開</button>
+        <button id="btn-sfx" class="btn-sm" type="button">音效: 琴音</button>
         <button id="btn-lock" class="btn-sm btn-lock" type="button">鎖定頂欄</button>
         <button id="btn-reconnect" class="btn-sm ctrl-lockable" type="button">重連</button>
         <button id="btn-leave-room" class="btn-sm btn-danger ctrl-lockable" type="button">退出換房</button>
@@ -871,14 +871,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=4.2.0"></script>
-  <script src="./js/config-guard.js?v=4.2.0"></script>
-  <script src="./js/network.js?v=4.2.0"></script>
-  <script src="./js/controller.js?v=4.2.0"></script>
-  <script src="./js/youtube-sync.js?v=4.2.0"></script>
-  <script src="./js/charts.js?v=4.2.0"></script>
-  <script src="./js/audio-engine.js?v=4.2.0"></script>
-  <script src="./js/host.js?v=4.2.0"></script>
+  <script src="./config.js?v=4.2.1"></script>
+  <script src="./js/config-guard.js?v=4.2.1"></script>
+  <script src="./js/network.js?v=4.2.1"></script>
+  <script src="./js/controller.js?v=4.2.1"></script>
+  <script src="./js/youtube-sync.js?v=4.2.1"></script>
+  <script src="./js/charts.js?v=4.2.1"></script>
+  <script src="./js/audio-engine.js?v=4.2.1"></script>
+  <script src="./js/host.js?v=4.2.1"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -1400,7 +1400,8 @@
       }
 
       function syncSfxUI() {
-        btnSfx.textContent = ui.isSfxEnabled() ? "音效: 開" : "音效: 關";
+        const mode = ui.getSfxMode();
+        btnSfx.textContent = mode === "piano" ? "音效: 琴音" : mode === "click" ? "音效: 點擊" : "音效: 關";
       }
 
       function syncLockUI() {
@@ -1422,7 +1423,7 @@
       };
 
       btnSfx.onclick = () => {
-        ui.setSfxEnabled(!ui.isSfxEnabled());
+        ui.cycleSfxMode();
         syncSfxUI();
       };
 

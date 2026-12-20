@@ -371,7 +371,12 @@
       "標準街機：主歌穩健跟拍，副歌適度加密並加入少量長按藍條，偶爾雙押";
 
     const draftNotes = opts.draftChart && Array.isArray(opts.draftChart.notes) && opts.draftChart.notes.length > 0
-      ? opts.draftChart.notes.map((n) => ({ t: Math.round(n.t), lane: n.lane, dur: n.dur || 0 }))
+      ? opts.draftChart.notes.map((n) => ({
+          t: Math.round(n.t),
+          lane: n.lane,
+          dur: n.dur || 0,
+          midi: Number.isFinite(Number(n.midi)) ? Math.round(Number(n.midi)) : 60
+        }))
       : null;
 
     if (draftNotes) {
@@ -389,8 +394,8 @@
 
       return [
         "你係一位專業嘅 4 軌節奏遊戲（《鋼琴塊兒》風格）譜面精修師。",
-        "以下係透過真實音訊波形自動捉拍生成嘅「初稿譜面 JSON」——入面每一粒音符嘅時間戳 `t`（毫秒）已經對準原曲真實鼓點，但 `lane` 軌道編排同 `dur` 長按仲偏機械。",
-        "請你幫我**保留原有真實拍點時間軸**，並將呢份初稿精修成好玩、有主歌/副歌起伏同順手階梯手感嘅成品譜面 JSON。",
+        "以下係透過真實音訊波形自動捉拍生成嘅「初稿譜面 JSON」——入面每一粒音符嘅時間戳 `t`（毫秒）已經對準原曲真實鼓點，亦附帶初步估算嘅 `midi` 音高，但 `lane` 軌道編排同旋律音高仲偏機械。",
+        "請你幫我**保留原有真實拍點時間軸**，並將呢份初稿精修成好玩、有主歌/副歌起伏、而且每粒音符都啱原曲調性（Key）嘅成品譜面 JSON。",
         "",
         "【歌曲資訊】",
         `- YouTube 連結：${opts.youtubeUrl || "(未提供)"}`,
@@ -405,7 +410,8 @@
         "1. **鎖定真實時間戳 `t`**：請直接使用初稿 `notes` 嘅 `t` 時間點，**唔好隨意漂移、整體平移或自己另作一套時間軸**；只可以刪除過密雜音點，或者喺明顯副歌強拍位加入同 `t` 雙押（同時間 2 軌）。",
         `2. **優化鍵位流動性**：重新編排每粒音符嘅 \`lane\`（0 至 ${laneCount - 1}），多用左右順階梯（如 0→1→2→3）同雙手交替手感，避免同一條軌連續出現超過 2 次。`,
         "3. **強化長按與起伏**：喺主歌保持輕鬆、副歌加密，並喺長音／空檔明顯位置加上長按藍條（`dur` 設為 600 至 1600 毫秒，且唔好同下一粒同軌音符重疊）。",
-        "4. **完整輸出全曲**：必須覆蓋由頭到尾整首歌，唔好中途截斷；只輸出純 JSON（唔好加任何解釋文字），可直接被 `JSON.parse()` 解析。",
+        "4. **按原曲調性優化 `midi` 音高**：每粒音符必須包含 `midi`（整數 55 至 84），請按呢首歌嘅原調（Key）及主旋律／和弦走向編排和諧嘅鋼琴音高，確保玩家撳鍵伴彈時同 YouTube 原曲完全啱音唔走調。",
+        "5. **完整輸出全曲**：必須覆蓋由頭到尾整首歌，唔好中途截斷；只輸出純 JSON（唔好加任何解釋文字），可直接被 `JSON.parse()` 解析。",
         "",
         `【自動捉拍初稿 JSON（共 ${draftNotes.length} 粒音符，請在此基礎上精修）】`,
         draftPayload
@@ -422,10 +428,10 @@
       offsetMs,
       durationMs: durationSec * 1000,
       notes: [
-        { t: 2000, lane: 0, dur: 0 },
-        { t: 2500, lane: 1, dur: 0 },
-        { t: 3000, lane: 2, dur: 900 },
-        { t: 4000, lane: 3, dur: 0 }
+        { t: 2000, lane: 0, dur: 0, midi: 60 },
+        { t: 2500, lane: 1, dur: 0, midi: 64 },
+        { t: 3000, lane: 2, dur: 900, midi: 67 },
+        { t: 4000, lane: 3, dur: 0, midi: 72 }
       ]
     }, null, 2);
 

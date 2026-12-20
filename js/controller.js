@@ -121,7 +121,7 @@
     const baseApproachMs = ConfigGuard.getConfig("GAME.APPROACH_TIME_MS");
     const defaultTileHeight = ConfigGuard.getConfig("GAME.DEFAULT_TILE_HEIGHT");
 
-    let sfxEnabled = true;
+    let sfxMode = "piano"; // "piano" | "click" | "off"
     let previewEnabled = true;
     let isLocked = false;
     let destroyed = false;
@@ -167,10 +167,10 @@
     }
 
     function findNearestSongMidi(lane) {
-      if (!previewSong || !Array.isArray(previewSong.notes) || previewIsYouTube) return null;
+      if (!previewSong || !Array.isArray(previewSong.notes)) return null;
       const songMs = previewPaused ? previewPausedAtMs : (performance.now() - previewStartPerfMs);
       let bestMidi = null;
-      let bestDiff = 380;
+      let bestDiff = 420;
       for (let i = 0; i < previewSong.notes.length; i++) {
         const n = previewSong.notes[i];
         if ((n.lane % laneCount) !== lane || typeof n.midi !== "number") continue;
@@ -189,15 +189,16 @@
       if (laneCounts[lane] === 1) {
         keyEls[lane].classList.add("pressed");
         if (onKeyChange) onKeyChange(lane, 1);
-        if (sfxEnabled) {
-          if (previewIsYouTube) {
+        if (sfxMode === "click") {
+          playNeutralTap();
+        } else if (sfxMode === "piano") {
+          const matchedMidi = findNearestSongMidi(lane);
+          if (matchedMidi !== null) {
+            playKeyTone(midiToFreq(matchedMidi));
+          } else if (previewIsYouTube) {
             playNeutralTap();
           } else {
-            const matchedMidi = findNearestSongMidi(lane);
-            const freq = matchedMidi !== null
-              ? midiToFreq(matchedMidi)
-              : previewFreqs[lane % previewFreqs.length];
-            playKeyTone(freq);
+            playKeyTone(previewFreqs[lane % previewFreqs.length]);
           }
         }
         if (navigator.vibrate && vibrateMs > 0) {
@@ -423,13 +424,21 @@
     }
 
     return {
-      setSfxEnabled(enabled) {
-        sfxEnabled = Boolean(enabled);
-        if (sfxEnabled) ensureAudioUnlocked();
-        return sfxEnabled;
+      setSfxMode(mode) {
+        if (mode === "piano" || mode === "click" || mode === "off") {
+          sfxMode = mode;
+          if (sfxMode !== "off") ensureAudioUnlocked();
+        }
+        return sfxMode;
       },
-      isSfxEnabled() {
-        return sfxEnabled;
+      getSfxMode() {
+        return sfxMode;
+      },
+      cycleSfxMode() {
+        const order = ["piano", "click", "off"];
+        sfxMode = order[(order.indexOf(sfxMode) + 1) % order.length];
+        if (sfxMode !== "off") ensureAudioUnlocked();
+        return sfxMode;
       },
       setPreviewEnabled(enabled) {
         previewEnabled = Boolean(enabled);
