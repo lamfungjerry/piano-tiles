@@ -58,6 +58,42 @@
     triggerOscTone(freq);
   }
 
+  function triggerPercussionTick(lane) {
+    if (!audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      const baseHz = 920 + (lane % 4) * 140;
+      osc.frequency.setValueAtTime(baseHz, now);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.032);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    } catch (_) {}
+  }
+
+  function playPercussionTick(lane) {
+    if (!ensureAudioUnlocked() || !audioCtx) return;
+    if (audioCtx.state && audioCtx.state !== "running" && audioCtx.resume) {
+      try {
+        const p = audioCtx.resume();
+        if (p && typeof p.then === "function") {
+          p.then(() => triggerPercussionTick(lane)).catch(() => {});
+          return;
+        }
+      } catch (_) {}
+    }
+    triggerPercussionTick(lane);
+  }
+
   function createControllerUI(options) {
     const keysWrap = options.keysWrap;
     const previewCanvas = options.previewCanvas;
@@ -81,6 +117,9 @@
     let previewStartPerfMs = 0;
     let previewSpeedMul = 1.0;
     let previewTileH = defaultTileHeight;
+    let previewIsYouTube = false;
+    let previewPaused = false;
+    let previewPausedAtMs = 0;
 
     keysWrap.innerHTML = "";
     keysWrap.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
@@ -118,7 +157,11 @@
         keyEls[lane].classList.add("pressed");
         if (onKeyChange) onKeyChange(lane, 1);
         if (sfxEnabled) {
-          playKeyTone(previewFreqs[lane % previewFreqs.length]);
+          if (previewIsYouTube) {
+            playPercussionTick(lane);
+          } else {
+            playKeyTone(previewFreqs[lane % previewFreqs.length]);
+          }
         }
         if (navigator.vibrate && vibrateMs > 0) {
           navigator.vibrate(vibrateMs);
@@ -162,8 +205,8 @@
 
     function drawPreviewFrame() {
       if (!previewSong || !previewCtx || !previewEnabled) return;
-      const songMs = performance.now() - previewStartPerfMs;
-      if (songMs >= previewSong.durationMs) {
+      const songMs = previewPaused ? previewPausedAtMs : (performance.now() - previewStartPerfMs);
+      if (!previewPaused && songMs >= previewSong.durationMs) {
         stopFallingPreview();
         return;
       }
@@ -217,7 +260,14 @@
       previewCtx.fillStyle = "#e2e8f0";
       previewCtx.fillRect(0, hitY - 2, w, 4);
 
-      if (songMs < 0) {
+      if (previewPaused) {
+        previewCtx.fillStyle = "rgba(2,6,23,0.6)";
+        previewCtx.fillRect(0, 0, w, h);
+        previewCtx.fillStyle = "#facc15";
+        previewCtx.font = "700 14px system-ui, sans-serif";
+        previewCtx.textAlign = "center";
+        previewCtx.fillText("等待主機 YouTube 播放...", w / 2, h / 2);
+      } else if (songMs < 0) {
         const num = Math.max(1, Math.ceil(-songMs / 800));
         previewCtx.fillStyle = "#f8fafc";
         previewCtx.font = "900 44px system-ui, sans-serif";
@@ -234,6 +284,9 @@
       previewSong = opts.song;
       previewSpeedMul = opts.speedMul || 1.0;
       previewTileH = opts.tileHeight || defaultTileHeight;
+      previewIsYouTube = Boolean(opts.isYouTube);
+      previewPaused = Boolean(opts.paused);
+      previewPausedAtMs = Number(opts.initialSongMs || 0);
       const compCountdown = Math.max(0, (opts.countdownMs || 0) - (opts.oneWayMs || 0));
       previewStartPerfMs = performance.now() + compCountdown;
 
@@ -244,8 +297,18 @@
       }
     }
 
+    function syncPreviewTime(songMs, paused, oneWayMs) {
+      if (!previewSong) return;
+      previewPaused = Boolean(paused);
+      const adjustedMs = Number(songMs || 0) + Number(oneWayMs || 0);
+      previewPausedAtMs = adjustedMs;
+      previewStartPerfMs = performance.now() - adjustedMs;
+    }
+
     function stopFallingPreview() {
       previewSong = null;
+      previewIsYouTube = false;
+      previewPaused = false;
       if (previewRaf !== null && window.cancelAnimationFrame) {
         window.cancelAnimationFrame(previewRaf);
       }
@@ -356,6 +419,7 @@
         return previewEnabled;
       },
       startFallingPreview,
+      syncPreviewTime,
       stopFallingPreview,
       setReady(ready) {
         isReady = Boolean(ready);

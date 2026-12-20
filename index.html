@@ -307,11 +307,80 @@
       background: linear-gradient(90deg, #38bdf8, #a855f7, #ec4899);
       transition: width 0.08s linear;
     }
+    #stage-body {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      width: 100%;
+      overflow: hidden;
+    }
     #game-canvas {
       flex: 1;
+      min-width: 0;
       width: 100%;
       height: 100%;
       display: block;
+    }
+    #stage-yt-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: #0b1220;
+      border-left: 1px solid #1e293b;
+      z-index: 10;
+    }
+    #stage-body.yt-1p #stage-yt-panel {
+      display: flex;
+      width: 38%;
+      max-width: 480px;
+      min-width: 300px;
+    }
+    #stage-body.yt-2p #stage-yt-panel {
+      display: flex;
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 304px;
+      background: rgba(11, 18, 32, 0.96);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    .yt-video-box {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .yt-sync-pill {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      font-size: 12px;
+      font-weight: 700;
+      color: #facc15;
+      text-align: center;
+    }
+    .yt-sync-pill.playing { color: #4ade80; border-color: #15803d; }
+    .yt-sync-pill.error { color: #fecaca; background: #7f1d1d; border-color: #ef4444; }
+    .yt-1p-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .yt-1p-score {
+      font-size: 36px;
+      font-weight: 900;
+      color: #38bdf8;
     }
 
     /* ===== RESULT MODAL (結算畫面) ===== */
@@ -575,6 +644,7 @@
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
+        <a href="./admin.html" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -686,7 +756,23 @@
     <div class="stage-progress-track">
       <div id="stage-progress-fill" class="stage-progress-fill"></div>
     </div>
-    <canvas id="game-canvas"></canvas>
+    <div id="stage-body">
+      <canvas id="game-canvas"></canvas>
+      <aside id="stage-yt-panel">
+        <div class="yt-video-box">
+          <div id="yt-player-host" style="width:100%;height:100%;"></div>
+        </div>
+        <div id="yt-sync-status" class="yt-sync-pill">準備載入 YouTube...</div>
+        <div id="yt-1p-card" class="yt-1p-card">
+          <div style="font-size:12px;color:#94a3b8;">1P 實時得分</div>
+          <div id="yt-1p-score" class="yt-1p-score">0</div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span>連擊：<strong id="yt-1p-combo" style="color:#4ade80;">0</strong></span>
+            <span>準確率：<strong id="yt-1p-acc" style="color:#facc15;">100%</strong></span>
+          </div>
+        </div>
+      </aside>
+    </div>
   </div>
 
   <!-- 遊戲結算畫面 -->
@@ -764,13 +850,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=3.1.1"></script>
-  <script src="./js/config-guard.js?v=3.1.1"></script>
-  <script src="./js/network.js?v=3.1.1"></script>
-  <script src="./js/controller.js?v=3.1.1"></script>
-  <script src="./js/charts.js?v=3.1.1"></script>
-  <script src="./js/audio-engine.js?v=3.1.1"></script>
-  <script src="./js/host.js?v=3.1.1"></script>
+  <script src="./config.js?v=4.0.0"></script>
+  <script src="./js/config-guard.js?v=4.0.0"></script>
+  <script src="./js/network.js?v=4.0.0"></script>
+  <script src="./js/controller.js?v=4.0.0"></script>
+  <script src="./js/youtube-sync.js?v=4.0.0"></script>
+  <script src="./js/charts.js?v=4.0.0"></script>
+  <script src="./js/audio-engine.js?v=4.0.0"></script>
+  <script src="./js/host.js?v=4.0.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -817,12 +904,45 @@
       });
 
       const selSong = document.getElementById("sel-song");
-      selSong.innerHTML = "";
-      PianoCharts.list().forEach((s) => {
-        const opt = document.createElement("option");
-        opt.value = s.id;
-        opt.textContent = `${s.title} (${s.bpm} BPM)`;
-        selSong.appendChild(opt);
+      const songsPath = ConfigGuard.getConfig("DB_PATHS.SONGS");
+
+      function rebuildSongSelect() {
+        const prevVal = selSong.value;
+        selSong.innerHTML = "";
+
+        const grpBuiltin = document.createElement("optgroup");
+        grpBuiltin.label = "🎹 內置合成鋼琴（離線即玩）";
+        PianoCharts.listBuiltin().forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.id;
+          opt.textContent = `${s.title} (${s.bpm} BPM)`;
+          grpBuiltin.appendChild(opt);
+        });
+        selSong.appendChild(grpBuiltin);
+
+        const ytSongs = PianoCharts.listYouTube();
+        if (ytSongs.length > 0) {
+          const grpYt = document.createElement("optgroup");
+          grpYt.label = `🎬 YouTube 歌庫（${ytSongs.length} 首）`;
+          ytSongs.forEach((s) => {
+            const opt = document.createElement("option");
+            opt.value = s.id;
+            opt.textContent = `🎬 ${s.title}${s.artist ? " - " + s.artist : ""} (${s.bpm} BPM)`;
+            grpYt.appendChild(opt);
+          });
+          selSong.appendChild(grpYt);
+        }
+
+        if (prevVal && PianoCharts.list().some((s) => s.id === prevVal)) {
+          selSong.value = prevVal;
+        }
+      }
+
+      rebuildSongSelect();
+      db.ref(songsPath).on("value", (snap) => {
+        const val = snap.val() || {};
+        PianoCharts.setCloudSongs(Object.values(val));
+        rebuildSongSelect();
       });
 
       const presets = ConfigGuard.getConfig("GAME.TILE_HEIGHT_PRESETS");
@@ -860,6 +980,12 @@
       let hostSession = null;
 
       const stageEl = document.getElementById("game-stage");
+      const stageBodyEl = document.getElementById("stage-body");
+      const ytSyncStatusEl = document.getElementById("yt-sync-status");
+      const yt1pCardEl = document.getElementById("yt-1p-card");
+      const yt1pScoreEl = document.getElementById("yt-1p-score");
+      const yt1pComboEl = document.getElementById("yt-1p-combo");
+      const yt1pAccEl = document.getElementById("yt-1p-acc");
       const resultModal = document.getElementById("result-modal");
       const progressFill = document.getElementById("stage-progress-fill");
       const stageSongTitle = document.getElementById("stage-song-title");
@@ -867,6 +993,7 @@
       const vsWrapEl = document.getElementById("stage-vs-wrap");
       const vsBarP1 = document.getElementById("vs-bar-p1");
       const vsDiffLabel = document.getElementById("vs-diff-label");
+      let ytClock = null;
 
       activeGameEngine = PianoHostGame.createGameEngine({
         canvas: document.getElementById("game-canvas"),
@@ -877,6 +1004,11 @@
         onHudUpdate(info) {
           progressFill.style.width = `${Math.round(info.progress * 100)}%`;
           remainTimeEl.textContent = `剩餘 ${formatSec(info.remainingSec)} / ${formatSec(info.totalSec)}`;
+          if (info.mode === "1p") {
+            yt1pScoreEl.textContent = String(info.p1Score);
+            yt1pComboEl.textContent = String(info.p1Combo || 0);
+            yt1pAccEl.textContent = `${info.p1Accuracy !== undefined ? info.p1Accuracy : 100}%`;
+          }
           if (info.mode === "2p") {
             const total = info.p1Score + info.p2Score;
             const p1Pct = total > 0 ? Math.max(12, Math.min(88, Math.round((info.p1Score / total) * 100))) : 50;
@@ -932,14 +1064,31 @@
         resultModal.style.display = "flex";
       }
 
+      function ensureYouTubeClock() {
+        if (ytClock) return ytClock;
+        ytClock = PianoYouTube.createYouTubeClock({
+          containerId: "yt-player-host",
+          onStateChange(st, text) {
+            ytSyncStatusEl.textContent = text;
+            ytSyncStatusEl.className = "yt-sync-pill" + (st === "playing" ? " playing" : st === "error" ? " error" : "");
+          },
+          onError(msg) {
+            ytSyncStatusEl.textContent = msg;
+            ytSyncStatusEl.className = "yt-sync-pill error";
+          }
+        });
+        return ytClock;
+      }
+
       function launchGame() {
         const mode = document.getElementById("sel-mode").value;
         const song = PianoCharts.getById(selSong.value);
         const speedMul = Number(document.getElementById("sel-speed").value);
         const tileHeight = Number(selTile.value);
         const countdownMs = ConfigGuard.getConfig("GAME.COUNTDOWN_MS");
+        const isYT = song.source === "youtube";
 
-        stageSongTitle.textContent = `${song.title} · ${mode === "2p" ? "雙人對戰" : "單人模式"} · ${speedMul}x`;
+        stageSongTitle.textContent = `${isYT ? "🎬 " : ""}${song.title} · ${mode === "2p" ? "雙人對戰" : "單人模式"} · ${speedMul}x`;
         remainTimeEl.textContent = `剩餘 ${formatSec(Math.ceil(song.durationMs / 1000))}`;
         vsWrapEl.style.display = mode === "2p" ? "flex" : "none";
         vsBarP1.style.width = "50%";
@@ -948,20 +1097,48 @@
         resultModal.style.display = "none";
         stageEl.style.display = "flex";
 
-        activeGameEngine.start({ mode, song, speedMul, tileHeight });
+        stageBodyEl.classList.remove("yt-1p", "yt-2p");
+        if (isYT) {
+          stageBodyEl.classList.add(mode === "2p" ? "yt-2p" : "yt-1p");
+          yt1pCardEl.style.display = mode === "1p" ? "flex" : "none";
+          const clock = ensureYouTubeClock();
+          activeGameEngine.start({
+            mode,
+            song,
+            speedMul,
+            tileHeight,
+            clock,
+            centerReserveW: mode === "2p" ? 324 : 0,
+            onSyncBroadcast(songMs, paused) {
+              if (hostSession) {
+                hostSession.broadcastGameEvent({ t: "game_sync", songMs: Math.round(songMs), paused });
+              }
+            }
+          });
+          clock.startVideo({ youtubeId: song.youtubeId, offsetMs: song.offsetMs || 0, playbackRate: speedMul });
+        } else {
+          if (ytClock) ytClock.stop();
+          activeGameEngine.start({ mode, song, speedMul, tileHeight });
+        }
+
         if (hostSession) {
           hostSession.broadcastGameEvent({
             t: "game_start",
             songId: song.id,
             speedMul,
             tileHeight,
-            countdownMs
+            countdownMs: isYT ? 0 : countdownMs,
+            isYouTube: isYT,
+            paused: isYT,
+            initialSongMs: isYT ? (song.offsetMs || 0) : -countdownMs
           });
         }
       }
 
       function backToHostLobby() {
         activeGameEngine.stop();
+        if (ytClock) ytClock.stop();
+        stageBodyEl.classList.remove("yt-1p", "yt-2p");
         if (hostSession) hostSession.broadcastGameEvent({ t: "game_stop" });
         resultModal.style.display = "none";
         stageEl.style.display = "none";
@@ -1166,8 +1343,13 @@
               speedMul: msg.speedMul,
               tileHeight: msg.tileHeight,
               countdownMs: msg.countdownMs,
-              oneWayMs: latestOneWayMs
+              oneWayMs: latestOneWayMs,
+              isYouTube: Boolean(msg.isYouTube),
+              paused: Boolean(msg.paused),
+              initialSongMs: msg.initialSongMs
             });
+          } else if (msg.t === "game_sync") {
+            activeControllerUI.syncPreviewTime(msg.songMs, msg.paused, latestOneWayMs);
           } else if (msg.t === "game_stop") {
             activeControllerUI.stopFallingPreview();
           }
@@ -1378,6 +1560,7 @@
         "FIREBASE.messagingSenderId",
         "FIREBASE.appId",
         "DB_PATHS.ROOMS",
+        "DB_PATHS.SONGS",
         "DB_PATHS.LEADERBOARD",
         "WEBRTC.ICE_SERVERS",
         "STORAGE_PREFIX",
@@ -1394,6 +1577,11 @@
         "GAME.SCORE_HOLD_COMPLETE",
         "GAME.KEY_BINDINGS_P1",
         "GAME.KEY_BINDINGS_P2",
+        "YOUTUBE.SYNC_INTERVAL_MS",
+        "YOUTUBE.DRIFT_IGNORE_MS",
+        "YOUTUBE.DRIFT_SNAP_MS",
+        "YOUTUBE.DRIFT_LERP_FACTOR",
+        "YOUTUBE.CONTROLLER_SYNC_INTERVAL_MS",
         "CONTROLLER.VIBRATE_MS",
         "CONTROLLER.PREVIEW_FREQS"
       ];
@@ -1407,6 +1595,11 @@
       firebase.initializeApp(ConfigGuard.getConfig("FIREBASE"));
       const db = firebase.database();
       const laneCount = ConfigGuard.getConfig("GAME.DEFAULT_LANES");
+      const songsPath = ConfigGuard.getConfig("DB_PATHS.SONGS");
+      db.ref(songsPath).on("value", (snap) => {
+        const val = snap.val() || {};
+        PianoCharts.setCloudSongs(Object.values(val));
+      });
 
       const params = new URLSearchParams(window.location.search);
       const roomParam = params.get("room");

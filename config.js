@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v3.1.1",
+  APP_VERSION: "v4.0.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -12,6 +12,7 @@ window.CONFIG = {
   },
   DB_PATHS: {
     ROOMS: "piano_tiles_rooms",
+    SONGS: "piano_tiles_songs",
     LEADERBOARD: "piano_tiles_leaderboard"
   },
   WEBRTC: {
@@ -39,6 +40,13 @@ window.CONFIG = {
     SCORE_HOLD_COMPLETE: 150,
     KEY_BINDINGS_P1: ["KeyA", "KeyS", "KeyD", "KeyF"],
     KEY_BINDINGS_P2: ["KeyJ", "KeyK", "KeyL", "Semicolon"]
+  },
+  YOUTUBE: {
+    SYNC_INTERVAL_MS: 300,
+    DRIFT_IGNORE_MS: 35,
+    DRIFT_SNAP_MS: 250,
+    DRIFT_LERP_FACTOR: 0.2,
+    CONTROLLER_SYNC_INTERVAL_MS: 1000
   },
   CONTROLLER: {
     VIBRATE_MS: 12,

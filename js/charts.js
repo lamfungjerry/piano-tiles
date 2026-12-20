@@ -214,27 +214,235 @@
     [41, 45, 48], [48, 52, 55], [41, 45, 48], [43, 47, 50]
   ];
 
-  const SONGS = [
+  const BUILTIN_SONGS = [
     Object.assign(
-      { id: "twinkle", title: "小星星變奏（入門）", difficulty: "Easy", bpm: 112 },
+      { id: "twinkle", source: "builtin", title: "小星星變奏（入門）", difficulty: "Easy", bpm: 112 },
       buildChartFromSteps(112, twinkleSteps, twinkleChords)
     ),
     Object.assign(
-      { id: "ode", title: "歡樂頌（進階）", difficulty: "Normal", bpm: 128 },
+      { id: "ode", source: "builtin", title: "歡樂頌（進階）", difficulty: "Normal", bpm: 128 },
       buildChartFromSteps(128, odeSteps, odeChords)
     ),
     Object.assign(
-      { id: "canon", title: "卡農快板（挑戰）", difficulty: "Hard", bpm: 144 },
+      { id: "canon", source: "builtin", title: "卡農快板（挑戰）", difficulty: "Hard", bpm: 144 },
       buildChartFromSteps(144, canonSteps, canonChords)
     )
   ];
 
+  let cloudSongs = [];
+
+  function extractJsonText(rawText) {
+    if (typeof rawText !== "string") return rawText;
+    let txt = rawText.trim();
+    const fence = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence && fence[1]) {
+      txt = fence[1].trim();
+    }
+    return txt;
+  }
+
+  function validateChartJson(input, laneCount) {
+    const errors = [];
+    const maxLanes = laneCount || 4;
+    let obj = input;
+
+    if (typeof input === "string") {
+      try {
+        obj = JSON.parse(extractJsonText(input));
+      } catch (e) {
+        return { ok: false, errors: ["JSON 語法錯誤：" + e.message], song: null, stats: null };
+      }
+    }
+
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      return { ok: false, errors: ["根結構必須為 JSON 物件 { ... }"], song: null, stats: null };
+    }
+
+    const title = typeof obj.title === "string" ? obj.title.trim() : "";
+    if (!title) errors.push("缺少有效的歌名 title");
+
+    const youtubeUrl = typeof obj.youtubeUrl === "string" ? obj.youtubeUrl.trim() : "";
+    let youtubeId = typeof obj.youtubeId === "string" ? obj.youtubeId.trim() : "";
+    if (!youtubeId && youtubeUrl && window.PianoYouTube) {
+      youtubeId = window.PianoYouTube.extractYouTubeId(youtubeUrl) || "";
+    }
+    if (!/^[A-Za-z0-9_-]{11}$/.test(youtubeId)) {
+      errors.push("缺少有效的 11 位 youtubeId 或 youtubeUrl");
+    }
+
+    const bpm = Number(obj.bpm);
+    if (!Number.isFinite(bpm) || bpm < 40 || bpm > 260) {
+      errors.push("bpm 必須為 40 至 260 之間的數字");
+    }
+
+    const offsetMs = Number.isFinite(Number(obj.offsetMs)) ? Math.round(Number(obj.offsetMs)) : 0;
+    const artist = typeof obj.artist === "string" ? obj.artist.trim() : "";
+    const difficulty = typeof obj.difficulty === "string" && obj.difficulty.trim()
+      ? obj.difficulty.trim()
+      : "Normal";
+
+    if (!Array.isArray(obj.notes) || obj.notes.length === 0) {
+      errors.push("notes 必須為非空陣列");
+    }
+
+    const cleanNotes = [];
+    let holdCount = 0;
+    if (Array.isArray(obj.notes)) {
+      for (let i = 0; i < obj.notes.length; i++) {
+        const n = obj.notes[i];
+        if (!n || typeof n !== "object") {
+          errors.push(`第 ${i + 1} 粒音符不是物件`);
+          break;
+        }
+        const t = Math.round(Number(n.t));
+        const lane = Math.floor(Number(n.lane));
+        const dur = n.dur !== undefined ? Math.max(0, Math.round(Number(n.dur))) : 0;
+        const midi = Number.isFinite(Number(n.midi)) ? Math.round(Number(n.midi)) : 60 + lane * 4;
+
+        if (!Number.isFinite(t) || t < 0) {
+          errors.push(`第 ${i + 1} 粒音符時間 t 無效（必須 >= 0 毫秒）`);
+          break;
+        }
+        if (!Number.isInteger(lane) || lane < 0 || lane >= maxLanes) {
+          errors.push(`第 ${i + 1} 粒音符軌道 lane=${n.lane} 超出範圍（0..${maxLanes - 1}）`);
+          break;
+        }
+        if (!Number.isFinite(dur) || dur < 0 || dur > 12000) {
+          errors.push(`第 ${i + 1} 粒音符長按 dur 無效`);
+          break;
+        }
+        if (dur > 0) holdCount += 1;
+        cleanNotes.push({ t, lane, dur, midi });
+      }
+    }
+
+    cleanNotes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+
+    const lastNote = cleanNotes[cleanNotes.length - 1];
+    const autoDurationMs = lastNote ? lastNote.t + lastNote.dur + 2000 : 10000;
+    const durationMs = Number.isFinite(Number(obj.durationMs)) && Number(obj.durationMs) >= autoDurationMs
+      ? Math.round(Number(obj.durationMs))
+      : autoDurationMs;
+
+    if (errors.length > 0) {
+      return { ok: false, errors, song: null, stats: null };
+    }
+
+    const id = typeof obj.id === "string" && obj.id.trim()
+      ? obj.id.trim()
+      : ("yt_" + youtubeId + "_" + Date.now().toString(36));
+
+    const song = {
+      id,
+      source: "youtube",
+      title,
+      artist,
+      difficulty,
+      youtubeUrl: youtubeUrl || ("https://www.youtube.com/watch?v=" + youtubeId),
+      youtubeId,
+      bpm: Math.round(bpm),
+      offsetMs,
+      durationMs,
+      enabled: obj.enabled !== false,
+      notes: cleanNotes
+    };
+
+    return {
+      ok: true,
+      errors: [],
+      song,
+      stats: {
+        noteCount: cleanNotes.length,
+        holdCount,
+        durationSec: Math.ceil(durationMs / 1000)
+      }
+    };
+  }
+
+  function buildGeminiPrompt(opts) {
+    const laneCount = opts.laneCount || 4;
+    const bpm = Number(opts.bpm) || 120;
+    const offsetMs = Number(opts.offsetMs) || 0;
+    const durationSec = Number(opts.durationSec) || 180;
+    const diff = opts.difficulty || "Normal";
+    const diffRule =
+      diff === "Easy" ? "輕鬆入門：主要放正拍（每 1 或 2 拍 1 粒音），極少雙押，長按輕鬆" :
+      diff === "Hard" ? "挑戰高難度：副歌高潮加入半拍連打與雙押（同時間 2 軌），長按配合長音" :
+      "標準街機：主歌穩健跟拍，副歌適度加密並加入少量長按藍條，偶爾雙押";
+
+    const sampleJson = JSON.stringify({
+      title: opts.title || "歌曲名稱",
+      artist: opts.artist || "歌手名稱",
+      difficulty: diff,
+      youtubeUrl: opts.youtubeUrl || ("https://www.youtube.com/watch?v=" + (opts.youtubeId || "dQw4w9WgXcQ")),
+      youtubeId: opts.youtubeId || "dQw4w9WgXcQ",
+      bpm,
+      offsetMs,
+      durationMs: durationSec * 1000,
+      notes: [
+        { t: 2000, lane: 0, dur: 0 },
+        { t: 2500, lane: 1, dur: 0 },
+        { t: 3000, lane: 2, dur: 900 },
+        { t: 4000, lane: 3, dur: 0 }
+      ]
+    }, null, 2);
+
+    return [
+      "你係一位專業嘅 4 軌節奏遊戲（《鋼琴塊兒》風格）譜面設計師。",
+      "請根據以下 YouTube 歌曲資訊，為呢首歌設計一份完整、好玩、有主歌/副歌起伏變化嘅純 JSON 譜面。",
+      "",
+      "【歌曲資訊】",
+      `- YouTube 連結：${opts.youtubeUrl || "(未提供)"}`,
+      `- YouTube ID：${opts.youtubeId || "(請填入 11 位 ID)"}`,
+      `- 歌名：${opts.title || "(請根據影片自動填入)"}`,
+      `- 歌手：${opts.artist || "(請根據影片自動填入)"}`,
+      `- 參考 BPM：${bpm}（每拍約 ${Math.round(60000 / bpm)} ms）`,
+      `- 第一拍偏移 offsetMs：${offsetMs}`,
+      `- 影片總長度：約 ${durationSec} 秒（請生成到歌曲結束前 3 秒，唔好只生成頭 10 秒）`,
+      `- 目標難度：${diff}（${diffRule}）`,
+      "",
+      "【嚴格格式要求】",
+      "1. 只輸出純 JSON（唔好加額外解說文字），可直接被 JSON.parse() 解析。",
+      `2. lane 軌道編號必須係 0 至 ${laneCount - 1} 嘅整數，左右流動自然，避免同一條軌連續出現超過 3 次。`,
+      "3. t 為音符到達判定線嘅毫秒時間（嚴格由細到大排序）；一般短按 dur 設為 0，長按藍條 dur 設為 600 至 1800（毫秒）。",
+      "4. 前奏同間奏較稀疏，副歌高潮密度提高，務必對齊 BPM 拍點格線。",
+      "",
+      "【標準 JSON 範例】",
+      sampleJson
+    ].join("\n");
+  }
+
+  function setCloudSongs(list) {
+    if (!Array.isArray(list)) {
+      cloudSongs = [];
+      return;
+    }
+    const valid = [];
+    for (let i = 0; i < list.length; i++) {
+      const res = validateChartJson(list[i], 4);
+      if (res.ok && res.song.enabled) {
+        valid.push(res.song);
+      }
+    }
+    cloudSongs = valid;
+  }
+
   window.PianoCharts = {
+    listBuiltin() {
+      return BUILTIN_SONGS;
+    },
+    listYouTube() {
+      return cloudSongs;
+    },
     list() {
-      return SONGS;
+      return BUILTIN_SONGS.concat(cloudSongs);
     },
     getById(id) {
-      return SONGS.find((s) => s.id === id) || SONGS[0];
-    }
+      const all = BUILTIN_SONGS.concat(cloudSongs);
+      return all.find((s) => s.id === id) || BUILTIN_SONGS[0];
+    },
+    setCloudSongs,
+    validateChartJson,
+    buildGeminiPrompt
   };
 })();

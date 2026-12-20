@@ -24,14 +24,29 @@
     const scoreGreat = ConfigGuard.getConfig("GAME.SCORE_GREAT");
     const scoreHoldComplete = ConfigGuard.getConfig("GAME.SCORE_HOLD_COMPLETE");
 
+    const ctrlSyncIntervalMs = ConfigGuard.getConfig("YOUTUBE.CONTROLLER_SYNC_INTERVAL_MS");
+
     let mode = "1p"; // "1p" | "2p"
     let song = null;
     let speedMul = 1.0;
     let tileHeight = defaultTileHeight;
+    let externalClock = null;
+    let centerReserveW = 0;
+    let onSyncBroadcast = null;
+    let lastBroadcastPerfMs = 0;
+    let lastBroadcastPaused = null;
     let running = false;
     let rafId = null;
     let lastCountdownStep = -1;
     let players = {};
+
+    function getCurrentSongMs() {
+      return externalClock ? externalClock.getSongTimeMs() : PianoAudio.getSongTimeMs();
+    }
+
+    function isClockPaused() {
+      return Boolean(externalClock && externalClock.isPausedOrBuffering && externalClock.isPausedOrBuffering());
+    }
 
     function createPlayerState(p, notes) {
       return {
@@ -107,7 +122,8 @@
       ps.pressed[lane] = state === 1;
       if (!running) return;
 
-      const songMs = PianoAudio.getSongTimeMs();
+      if (isClockPaused()) return;
+      const songMs = getCurrentSongMs();
       const latencyComp = source === "keyboard" ? 0 : (getLatencyMs ? getLatencyMs(player) : 0);
       const compMs = songMs - latencyComp;
 
@@ -138,7 +154,9 @@
           ps.score += scoreGreat + comboBonus;
         }
 
-        PianoAudio.playNote(bestNote.midi, bestNote.dur);
+        if (!externalClock) {
+          PianoAudio.playNote(bestNote.midi, bestNote.dur);
+        }
         pushBurst(ps, lane, songMs);
 
         if (bestNote.dur > 0) {
@@ -163,51 +181,55 @@
             ps.miss += 1;
             ps.combo = 0;
             ps.missFlashAt = songMs;
-            PianoAudio.playMiss();
+            if (!externalClock) PianoAudio.playMiss();
             pushPopup(ps, "放早咗", "#f87171", songMs);
           }
         }
       }
     }
 
-    function updateState(songMs) {
-      if (songMs < 0) {
-        const remainSec = Math.ceil(-songMs / 800);
-        if (remainSec !== lastCountdownStep && remainSec >= 1 && remainSec <= 3) {
-          lastCountdownStep = remainSec;
-          PianoAudio.playCountdown(false);
-        }
-      } else if (lastCountdownStep !== 0) {
-        lastCountdownStep = 0;
-        PianoAudio.playCountdown(true);
-      }
-
-      const ids = activePlayerIds();
-      for (let idx = 0; idx < ids.length; idx++) {
-        const p = ids[idx];
-        const ps = players[p];
-        const compMs = songMs - (getLatencyMs ? getLatencyMs(p) : 0);
-
-        for (let i = 0; i < ps.notes.length; i++) {
-          const n = ps.notes[i];
-          if (n.status === "pending" && compMs > n.t + greatWinMs) {
-            n.status = "missed";
-            ps.miss += 1;
-            ps.combo = 0;
-            ps.missFlashAt = songMs;
-            PianoAudio.playMiss();
-            pushPopup(ps, "MISS", "#f87171", songMs);
-          } else if (n.status === "holding" && compMs >= n.t + n.dur) {
-            n.status = "hit";
-            ps.score += scoreHoldComplete;
-            pushBurst(ps, n.lane, songMs);
-            pushPopup(ps, `HOLD +${scoreHoldComplete}`, "#facc15", songMs);
+    function updateState(songMs, paused) {
+      if (!paused) {
+        if (!externalClock) {
+          if (songMs < 0) {
+            const remainSec = Math.ceil(-songMs / 800);
+            if (remainSec !== lastCountdownStep && remainSec >= 1 && remainSec <= 3) {
+              lastCountdownStep = remainSec;
+              PianoAudio.playCountdown(false);
+            }
+          } else if (lastCountdownStep !== 0) {
+            lastCountdownStep = 0;
+            PianoAudio.playCountdown(true);
           }
         }
 
-        ps.popups = ps.popups.filter((pop) => songMs - pop.createdAt < 550);
-        ps.bursts = ps.bursts.filter((b) => songMs - b.createdAt < 280);
-        ps.particles = ps.particles.filter((pt) => songMs - pt.createdAt < 420);
+        const ids = activePlayerIds();
+        for (let idx = 0; idx < ids.length; idx++) {
+          const p = ids[idx];
+          const ps = players[p];
+          const compMs = songMs - (getLatencyMs ? getLatencyMs(p) : 0);
+
+          for (let i = 0; i < ps.notes.length; i++) {
+            const n = ps.notes[i];
+            if (n.status === "pending" && compMs > n.t + greatWinMs) {
+              n.status = "missed";
+              ps.miss += 1;
+              ps.combo = 0;
+              ps.missFlashAt = songMs;
+              if (!externalClock) PianoAudio.playMiss();
+              pushPopup(ps, "MISS", "#f87171", songMs);
+            } else if (n.status === "holding" && compMs >= n.t + n.dur) {
+              n.status = "hit";
+              ps.score += scoreHoldComplete;
+              pushBurst(ps, n.lane, songMs);
+              pushPopup(ps, `HOLD +${scoreHoldComplete}`, "#facc15", songMs);
+            }
+          }
+
+          ps.popups = ps.popups.filter((pop) => songMs - pop.createdAt < 550);
+          ps.bursts = ps.bursts.filter((b) => songMs - b.createdAt < 280);
+          ps.particles = ps.particles.filter((pt) => songMs - pt.createdAt < 420);
+        }
       }
 
       if (onHudUpdate) {
@@ -215,20 +237,26 @@
         const progress = clampedMs / song.durationMs;
         const remainingSec = Math.max(0, Math.ceil((song.durationMs - clampedMs) / 1000));
         const totalSec = Math.ceil(song.durationMs / 1000);
-        const p1Score = players[1] ? players[1].score : 0;
-        const p2Score = players[2] ? players[2].score : 0;
+        const p1 = players[1];
+        const p2 = players[2];
+        const p1Total = p1 ? (p1.perfect + p1.great + p1.miss) : 0;
+        const p1Acc = p1Total > 0 ? Math.round(((p1.perfect + p1.great * 0.65) / p1Total) * 100) : 100;
         onHudUpdate({
           progress,
           remainingSec,
           totalSec,
           mode,
-          p1Score,
-          p2Score,
-          diff: p1Score - p2Score
+          p1Score: p1 ? p1.score : 0,
+          p1Combo: p1 ? p1.combo : 0,
+          p1Accuracy: p1Acc,
+          p2Score: p2 ? p2.score : 0,
+          diff: (p1 ? p1.score : 0) - (p2 ? p2.score : 0),
+          paused: Boolean(paused)
         });
       }
 
-      if (songMs >= song.durationMs) {
+      const endedByYT = Boolean(externalClock && externalClock.isEnded && externalClock.isEnded());
+      if (!paused && (songMs >= song.durationMs || endedByYT)) {
         stop();
         if (onFinish) {
           onFinish(buildResults());
@@ -464,7 +492,7 @@
       }
     }
 
-    function drawFrame(songMs) {
+    function drawFrame(songMs, paused) {
       if (!ctx) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = canvas.width / dpr;
@@ -478,6 +506,16 @@
         const stageW = Math.min(540, w - 24);
         const x0 = (w - stageW) / 2;
         drawStageForPlayer(players[1], x0, stageW, h, songMs, false);
+      } else if (centerReserveW > 0 && w > centerReserveW + 320) {
+        const margin = 14;
+        const stageW = Math.min(440, (w - centerReserveW - margin * 2) / 2);
+        const totalW = stageW * 2 + centerReserveW;
+        const x1 = (w - totalW) / 2;
+        const x2 = x1 + stageW + centerReserveW;
+        const p1Lead = players[1].score > players[2].score;
+        const p2Lead = players[2].score > players[1].score;
+        drawStageForPlayer(players[1], x1, stageW, h, songMs, p1Lead);
+        drawStageForPlayer(players[2], x2, stageW, h, songMs, p2Lead);
       } else {
         const gap = 24;
         const stageW = Math.min(480, (w - gap * 3) / 2);
@@ -490,7 +528,10 @@
         drawStageForPlayer(players[2], x2, stageW, h, songMs, p2Lead);
       }
 
-      if (songMs < 0) {
+      if (paused && externalClock) {
+        ctx.fillStyle = "rgba(2,6,23,0.42)";
+        ctx.fillRect(0, 0, w, h);
+      } else if (!externalClock && songMs < 0) {
         const num = Math.max(1, Math.ceil(-songMs / 800));
         ctx.fillStyle = "rgba(2,6,23,0.45)";
         ctx.fillRect(0, 0, w, h);
@@ -503,10 +544,21 @@
 
     function loop() {
       if (!running) return;
-      const songMs = PianoAudio.getSongTimeMs();
-      updateState(songMs);
+      const paused = isClockPaused();
+      const songMs = getCurrentSongMs();
+      updateState(songMs, paused);
+
+      if (running && externalClock && onSyncBroadcast) {
+        const now = performance.now();
+        if (paused !== lastBroadcastPaused || now - lastBroadcastPerfMs >= ctrlSyncIntervalMs) {
+          lastBroadcastPerfMs = now;
+          lastBroadcastPaused = paused;
+          onSyncBroadcast(songMs, paused);
+        }
+      }
+
       if (running) {
-        drawFrame(songMs);
+        drawFrame(songMs, paused);
         rafId = window.requestAnimationFrame(loop);
       }
     }
@@ -517,6 +569,11 @@
       song = startOpts.song;
       speedMul = startOpts.speedMul;
       tileHeight = startOpts.tileHeight || defaultTileHeight;
+      externalClock = startOpts.clock || null;
+      centerReserveW = Number(startOpts.centerReserveW || 0);
+      onSyncBroadcast = startOpts.onSyncBroadcast || null;
+      lastBroadcastPerfMs = 0;
+      lastBroadcastPaused = null;
       lastCountdownStep = -1;
 
       players = {
@@ -527,9 +584,11 @@
       }
 
       resizeCanvas();
-      PianoAudio.unlock();
-      PianoAudio.startSongClock(countdownMs);
-      PianoAudio.startBackingTrack(song);
+      if (!externalClock) {
+        PianoAudio.unlock();
+        PianoAudio.startSongClock(countdownMs);
+        PianoAudio.startBackingTrack(song);
+      }
       running = true;
       rafId = window.requestAnimationFrame(loop);
     }
@@ -537,6 +596,7 @@
     function stop() {
       running = false;
       PianoAudio.stopBackingTrack();
+      if (externalClock && externalClock.stop) { externalClock.stop(); }
       if (rafId !== null && window.cancelAnimationFrame) {
         window.cancelAnimationFrame(rafId);
       }
@@ -549,9 +609,9 @@
       handleKey,
       resize: resizeCanvas,
       isRunning() { return running; },
-      stepForTest(songMs) {
-        updateState(songMs);
-        drawFrame(songMs);
+      stepForTest(songMs, paused) {
+        updateState(songMs, Boolean(paused));
+        drawFrame(songMs, Boolean(paused));
       },
       getSnapshot() {
         return buildResults();

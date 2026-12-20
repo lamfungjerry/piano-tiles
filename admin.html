@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鋼琴塊兒 Web — Admin YouTube 歌庫管理</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      margin-bottom: 18px;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ver-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .b-conn { background: #b45309; color: #fff; }
+    .b-ok { background: #15803d; color: #fff; }
+    .b-err { background: #b91c1c; color: #fff; }
+    .b-wait { background: #475569; color: #f8fafc; }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .step-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 600px) {
+      .field-grid { grid-template-columns: 1fr; }
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .textarea {
+      min-height: 150px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #334155;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: #475569; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #fff;
+    }
+    .btn-green { background: #15803d; color: #fff; }
+    .btn-green:hover { background: #16a34a; }
+    .btn-amber { background: #b45309; color: #fff; }
+    .btn-danger { background: #991b1b; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+
+    .yt-preview-box {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 13px;
+    }
+    .tap-btn {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #38bdf8;
+      border-radius: 10px;
+      background: #0c4a6e;
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tap-btn:active {
+      transform: scale(0.98);
+      background: #0284c7;
+    }
+    .status-box {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+    .status-box.ok {
+      background: rgba(21, 128, 61, 0.22);
+      border-color: #22c55e;
+      color: #bbf7d0;
+    }
+    .status-box.err {
+      background: rgba(185, 28, 28, 0.22);
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+    .song-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .song-item {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .song-item.disabled {
+      opacity: 0.55;
+    }
+    .song-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .song-meta {
+      font-size: 12px;
+      color: #94a3b8;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .song-link {
+      font-size: 11px;
+      color: #38bdf8;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>
+        <span>Admin YouTube 歌庫管理</span>
+        <span class="ver-tag js-ver-tag"></span>
+      </h1>
+      <div class="row">
+        <span id="admin-fb-badge" class="badge b-conn">Firebase 連線中</span>
+        <a href="./index.html" class="btn">← 返回遊戲大廳</a>
+      </div>
+    </div>
+
+    <div class="grid-main">
+      <!-- 左欄：3 步新增／編輯 YouTube 歌 -->
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;">
+          <strong id="editor-mode-title" style="font-size:16px;">新增 YouTube 歌曲</strong>
+          <button id="btn-reset-editor" class="btn" type="button">清空重填</button>
+        </div>
+
+        <!-- Step 1 -->
+        <div class="step-box">
+          <div class="step-title">
+            <span>Step 1：貼上 YouTube 連結 ＋ 試播測拍</span>
+            <span id="yt-id-badge" class="badge b-wait">未載入影片</span>
+          </div>
+          <div class="row">
+            <input id="inp-yt-url" class="input" style="flex:1;" type="text" placeholder="貼上 YouTube 網址，例如 https://www.youtube.com/watch?v=..." />
+            <button id="btn-load-yt" class="btn btn-primary" type="button">載入影片</button>
+          </div>
+          <div class="yt-preview-box">
+            <div id="admin-yt-player" style="width:100%;height:100%;">貼上連結並按「載入影片」即可試播測拍</div>
+          </div>
+          <div class="row">
+            <button id="btn-tap-bpm" class="tap-btn" type="button">🥁 跟住首歌按拍（按此或空白鍵，撳 4–8 下自動計 BPM）</button>
+            <button id="btn-tap-reset" class="btn" type="button">重置</button>
+          </div>
+          <div id="tap-info" style="font-size:12px;color:#94a3b8;">未測拍：播放影片後跟住鼓點連撳 4–8 下即可自動估算 BPM 同第一拍偏移。</div>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>歌名（可留空由 Gemini 填）</span>
+              <input id="inp-title" class="input" type="text" placeholder="例如：紅蓮華" />
+            </label>
+            <label class="field">
+              <span>歌手（可留空由 Gemini 填）</span>
+              <input id="inp-artist" class="input" type="text" placeholder="例如：LiSA" />
+            </label>
+            <label class="field">
+              <span>參考 BPM</span>
+              <input id="inp-bpm" class="input" type="number" min="40" max="260" value="120" />
+            </label>
+            <label class="field">
+              <span>難度</span>
+              <select id="inp-diff" class="select">
+                <option value="Easy">Easy（輕鬆入門）</option>
+                <option value="Normal" selected>Normal（標準街機）</option>
+                <option value="Hard">Hard（挑戰高速）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>全局偏移 offsetMs（可隨時微調）</span>
+              <div class="row">
+                <button id="btn-off-minus" class="btn" type="button">-50ms</button>
+                <input id="inp-offset" class="input" style="flex:1;min-width:70px;text-align:center;" type="number" value="0" />
+                <button id="btn-off-plus" class="btn" type="button">+50ms</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>影片長度（秒，載入影片後自動更新）</span>
+              <input id="inp-duration" class="input" type="number" min="10" max="900" value="180" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="step-box">
+          <div class="step-title">
+            <span>Step 2：複製 Prompt 交俾 Gemini 生成樂譜 JSON</span>
+          </div>
+          <div class="row">
+            <button id="btn-copy-prompt" class="btn btn-amber" type="button">📋 一鍵複製 Gemini Prompt（含標準範例）</button>
+            <span id="copy-prompt-msg" style="font-size:12px;color:#4ade80;"></span>
+          </div>
+          <details>
+            <summary style="cursor:pointer;font-size:12px;color:#94a3b8;">展開檢視／手動複製 Prompt 內容</summary>
+            <textarea id="prompt-preview" class="textarea" style="margin-top:8px;min-height:130px;" readonly></textarea>
+          </details>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="step-box">
+          <div class="step-title">
+            <span>Step 3：貼上 Gemini 結果 JSON → 驗證 → 上架</span>
+          </div>
+          <textarea id="inp-json" class="textarea" placeholder="直接貼上 Gemini 回傳嘅 JSON（支援自動去除 ```json 標記）..."></textarea>
+          <div id="json-status" class="status-box">等待貼上 JSON 譜面...</div>
+          <div class="row" style="justify-content:flex-end;">
+            <button id="btn-save-song" class="btn btn-green" type="button" disabled>💾 儲存並上架至 Firebase</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右欄：已上架 YouTube 歌庫管理 -->
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:16px;">已上架 YouTube 歌庫（<span id="song-count">0</span> 首）</strong>
+        </div>
+        <div id="song-list" class="song-list">
+          <div style="font-size:13px;color:#94a3b8;">正在從 Firebase 載入歌庫...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./config.js?v=4.0.0"></script>
+  <script src="./js/config-guard.js?v=4.0.0"></script>
+  <script src="./js/youtube-sync.js?v=4.0.0"></script>
+  <script src="./js/charts.js?v=4.0.0"></script>
+  <script>
+    function showFatalScreen(msg) {
+      let box = document.getElementById("fatal-error-overlay");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "fatal-error-overlay";
+        box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#450a0a;color:#fecaca;padding:24px;font-family:monospace;font-size:13px;overflow:auto;white-space:pre-wrap;";
+        document.body.appendChild(box);
+      }
+      box.textContent += "[ERROR] " + msg + "\n";
+    }
+    window.addEventListener("error", (e) => {
+      showFatalScreen((e.message || "Unknown error") + (e.filename ? " @ " + e.filename + ":" + e.lineno : ""));
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+      showFatalScreen("Unhandled Promise: " + reason);
+    });
+
+    (function bootAdmin() {
+      const REQUIRED_KEYS = [
+        "APP_VERSION",
+        "FIREBASE.apiKey",
+        "FIREBASE.authDomain",
+        "FIREBASE.databaseURL",
+        "FIREBASE.projectId",
+        "FIREBASE.storageBucket",
+        "FIREBASE.messagingSenderId",
+        "FIREBASE.appId",
+        "DB_PATHS.SONGS",
+        "GAME.DEFAULT_LANES",
+        "YOUTUBE.SYNC_INTERVAL_MS",
+        "YOUTUBE.DRIFT_IGNORE_MS",
+        "YOUTUBE.DRIFT_SNAP_MS",
+        "YOUTUBE.DRIFT_LERP_FACTOR",
+        "YOUTUBE.CONTROLLER_SYNC_INTERVAL_MS"
+      ];
+      ConfigGuard.validateConfig(REQUIRED_KEYS);
+
+      const appVersion = ConfigGuard.getConfig("APP_VERSION");
+      document.querySelectorAll(".js-ver-tag").forEach((el) => {
+        el.textContent = appVersion;
+      });
+
+      firebase.initializeApp(ConfigGuard.getConfig("FIREBASE"));
+      const db = firebase.database();
+      const songsPath = ConfigGuard.getConfig("DB_PATHS.SONGS");
+      const laneCount = ConfigGuard.getConfig("GAME.DEFAULT_LANES");
+
+      const fbBadge = document.getElementById("admin-fb-badge");
+      db.ref(".info/connected").on("value", (snap) => {
+        fbBadge.textContent = snap.val() ? "Firebase 已連線" : "Firebase 未連線";
+        fbBadge.className = snap.val() ? "badge b-ok" : "badge b-conn";
+      });
+
+      const inpUrl = document.getElementById("inp-yt-url");
+      const inpTitle = document.getElementById("inp-title");
+      const inpArtist = document.getElementById("inp-artist");
+      const inpBpm = document.getElementById("inp-bpm");
+      const inpDiff = document.getElementById("inp-diff");
+      const inpOffset = document.getElementById("inp-offset");
+      const inpDuration = document.getElementById("inp-duration");
+      const inpJson = document.getElementById("inp-json");
+      const ytIdBadge = document.getElementById("yt-id-badge");
+      const tapInfo = document.getElementById("tap-info");
+      const promptPreview = document.getElementById("prompt-preview");
+      const copyPromptMsg = document.getElementById("copy-prompt-msg");
+      const jsonStatus = document.getElementById("json-status");
+      const btnSaveSong = document.getElementById("btn-save-song");
+      const editorModeTitle = document.getElementById("editor-mode-title");
+      const songListEl = document.getElementById("song-list");
+      const songCountEl = document.getElementById("song-count");
+
+      let editingSongId = null;
+      let validatedSong = null;
+      let adminYtClock = null;
+      let tapTimes = [];
+      let tapVideoSec = [];
+      let currentSongsMap = {};
+
+      function refreshPromptPreview() {
+        const ytId = PianoYouTube.extractYouTubeId(inpUrl.value) || "";
+        const prompt = PianoCharts.buildGeminiPrompt({
+          youtubeUrl: inpUrl.value.trim(),
+          youtubeId: ytId,
+          title: inpTitle.value.trim(),
+          artist: inpArtist.value.trim(),
+          bpm: Number(inpBpm.value) || 120,
+          offsetMs: Number(inpOffset.value) || 0,
+          durationSec: Number(inpDuration.value) || 180,
+          difficulty: inpDiff.value,
+          laneCount
+        });
+        promptPreview.value = prompt;
+        return prompt;
+      }
+
+      function loadYouTubePreview() {
+        const ytId = PianoYouTube.extractYouTubeId(inpUrl.value);
+        if (!ytId) {
+          ytIdBadge.textContent = "連結無效";
+          ytIdBadge.className = "badge b-err";
+          return;
+        }
+        ytIdBadge.textContent = `ID: ${ytId}`;
+        ytIdBadge.className = "badge b-ok";
+
+        if (!adminYtClock) {
+          adminYtClock = PianoYouTube.createYouTubeClock({
+            containerId: "admin-yt-player",
+            onStateChange(st) {
+              if (st === "playing") {
+                const dur = Math.round(adminYtClock.getDurationSec());
+                if (dur >= 15) {
+                  inpDuration.value = String(dur);
+                  refreshPromptPreview();
+                }
+              }
+            },
+            onError(msg) {
+              ytIdBadge.textContent = "影片錯誤";
+              ytIdBadge.className = "badge b-err";
+              tapInfo.textContent = msg;
+            }
+          });
+        }
+        adminYtClock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: 1.0 });
+        refreshPromptPreview();
+      }
+
+      function recordTap() {
+        const now = performance.now();
+        if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2500) {
+          tapTimes = [];
+          tapVideoSec = [];
+        }
+        tapTimes.push(now);
+        const vidSec = adminYtClock ? adminYtClock.getCurrentRawSec() : 0;
+        tapVideoSec.push(vidSec);
+
+        if (tapTimes.length < 4) {
+          tapInfo.textContent = `已按 ${tapTimes.length} 下，請繼續跟住節拍按多 ${4 - tapTimes.length} 下...`;
+          return;
+        }
+        const diffs = [];
+        for (let i = 1; i < tapTimes.length; i++) {
+          diffs.push(tapTimes[i] - tapTimes[i - 1]);
+        }
+        const avgMs = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+        const estBpm = Math.max(40, Math.min(260, Math.round(60000 / avgMs)));
+        inpBpm.value = String(estBpm);
+
+        if (tapVideoSec[0] > 0) {
+          const beatMs = 60000 / estBpm;
+          const firstMs = Math.round(tapVideoSec[0] * 1000);
+          const phaseMs = Math.round(firstMs % beatMs);
+          inpOffset.value = String(phaseMs);
+        }
+        tapInfo.textContent = `已按 ${tapTimes.length} 下 → 估算 BPM = ${estBpm}（每拍 ${Math.round(avgMs)}ms）`;
+        refreshPromptPreview();
+      }
+
+      function validateJsonBox() {
+        const raw = inpJson.value.trim();
+        if (!raw) {
+          validatedSong = null;
+          btnSaveSong.disabled = true;
+          jsonStatus.className = "status-box";
+          jsonStatus.textContent = "等待貼上 JSON 譜面...";
+          return;
+        }
+        const res = PianoCharts.validateChartJson(raw, laneCount);
+        if (!res.ok) {
+          validatedSong = null;
+          btnSaveSong.disabled = true;
+          jsonStatus.className = "status-box err";
+          jsonStatus.textContent = "❌ 校驗失敗：\n- " + res.errors.join("\n- ");
+          return;
+        }
+        // Apply admin editor overrides if user tweaked offset or URL
+        const song = res.song;
+        if (editingSongId) song.id = editingSongId;
+        if (inpUrl.value.trim()) song.youtubeUrl = inpUrl.value.trim();
+        song.offsetMs = Number(inpOffset.value) || song.offsetMs;
+
+        validatedSong = song;
+        btnSaveSong.disabled = false;
+        const mins = Math.floor(res.stats.durationSec / 60);
+        const secs = String(res.stats.durationSec % 60).padStart(2, "0");
+        jsonStatus.className = "status-box ok";
+        jsonStatus.textContent =
+          `✅ 校驗通過！\n歌名：${song.title}${song.artist ? " — " + song.artist : ""}\n` +
+          `音符數：${res.stats.noteCount} 粒（含 ${res.stats.holdCount} 條長按）｜BPM：${song.bpm}｜偏移：${song.offsetMs}ms｜時長：${mins}:${secs}`;
+      }
+
+      function resetEditor() {
+        editingSongId = null;
+        validatedSong = null;
+        editorModeTitle.textContent = "新增 YouTube 歌曲";
+        inpUrl.value = "";
+        inpTitle.value = "";
+        inpArtist.value = "";
+        inpBpm.value = "120";
+        inpDiff.value = "Normal";
+        inpOffset.value = "0";
+        inpDuration.value = "180";
+        inpJson.value = "";
+        ytIdBadge.textContent = "未載入影片";
+        ytIdBadge.className = "badge b-wait";
+        tapTimes = [];
+        tapVideoSec = [];
+        tapInfo.textContent = "未測拍：播放影片後跟住鼓點連撳 4–8 下即可自動估算 BPM 同第一拍偏移。";
+        validateJsonBox();
+        refreshPromptPreview();
+      }
+
+      function loadSongForEdit(song) {
+        editingSongId = song.id;
+        editorModeTitle.textContent = `編輯歌曲：${song.title}`;
+        inpUrl.value = song.youtubeUrl || ("https://www.youtube.com/watch?v=" + song.youtubeId);
+        inpTitle.value = song.title || "";
+        inpArtist.value = song.artist || "";
+        inpBpm.value = String(song.bpm || 120);
+        inpDiff.value = song.difficulty || "Normal";
+        inpOffset.value = String(song.offsetMs || 0);
+        inpDuration.value = String(Math.ceil((song.durationMs || 180000) / 1000));
+        inpJson.value = JSON.stringify(song, null, 2);
+        loadYouTubePreview();
+        validateJsonBox();
+        window.scrollTo && window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function renderSongList(map) {
+        const list = Object.values(map || {}).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        songCountEl.textContent = String(list.length);
+        songListEl.innerHTML = "";
+
+        if (list.length === 0) {
+          songListEl.innerHTML = `<div style="font-size:13px;color:#94a3b8;">暫時未有 YouTube 歌曲，請喺左邊貼入連結同 Gemini 譜面 JSON 上架第一首歌！</div>`;
+          return;
+        }
+
+        list.forEach((s) => {
+          const item = document.createElement("div");
+          item.className = "song-item" + (s.enabled === false ? " disabled" : "");
+          const noteCount = Array.isArray(s.notes) ? s.notes.length : 0;
+          const durSec = Math.ceil((s.durationMs || 0) / 1000);
+          const m = Math.floor(durSec / 60);
+          const sec = String(durSec % 60).padStart(2, "0");
+
+          item.innerHTML = `
+            <div class="song-item-head">
+              <strong>${s.title}${s.artist ? " — " + s.artist : ""}</strong>
+              <span class="badge ${s.enabled === false ? "b-wait" : "b-ok"}">${s.enabled === false ? "已下架" : "上架中"}</span>
+            </div>
+            <div class="song-meta">
+              <span>${s.difficulty || "Normal"}</span>
+              <span>${s.bpm} BPM</span>
+              <span>偏移 ${s.offsetMs || 0}ms</span>
+              <span>${noteCount} 音符</span>
+              <span>${m}:${sec}</span>
+            </div>
+            <a class="song-link" href="${s.youtubeUrl}" target="_blank" rel="noopener">${s.youtubeUrl}</a>
+            <div class="row">
+              <button class="btn js-edit" type="button">✏️ 編輯／調偏移</button>
+              <button class="btn js-toggle" type="button">${s.enabled === false ? "重新上架" : "暫時下架"}</button>
+              <button class="btn btn-danger js-del" type="button">刪除</button>
+            </div>
+          `;
+
+          item.querySelector(".js-edit").onclick = () => loadSongForEdit(s);
+          item.querySelector(".js-toggle").onclick = () => {
+            db.ref(`${songsPath}/${s.id}/enabled`).set(s.enabled === false);
+          };
+          item.querySelector(".js-del").onclick = () => {
+            if (!window.confirm || window.confirm(`確定要刪除《${s.title}》？`)) {
+              db.ref(`${songsPath}/${s.id}`).remove();
+            }
+          };
+          songListEl.appendChild(item);
+        });
+      }
+
+      db.ref(songsPath).on("value", (snap) => {
+        currentSongsMap = snap.val() || {};
+        renderSongList(currentSongsMap);
+      });
+
+      document.getElementById("btn-load-yt").onclick = loadYouTubePreview;
+      document.getElementById("btn-tap-bpm").onclick = recordTap;
+      document.getElementById("btn-tap-reset").onclick = () => {
+        tapTimes = [];
+        tapVideoSec = [];
+        tapInfo.textContent = "已重置測拍。";
+      };
+      document.getElementById("btn-off-minus").onclick = () => {
+        inpOffset.value = String((Number(inpOffset.value) || 0) - 50);
+        validateJsonBox();
+        refreshPromptPreview();
+      };
+      document.getElementById("btn-off-plus").onclick = () => {
+        inpOffset.value = String((Number(inpOffset.value) || 0) + 50);
+        validateJsonBox();
+        refreshPromptPreview();
+      };
+      document.getElementById("btn-copy-prompt").onclick = () => {
+        const prompt = refreshPromptPreview();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(prompt).then(() => {
+            copyPromptMsg.textContent = "已複製！可直接貼落 Gemini";
+            setTimeout(() => { copyPromptMsg.textContent = ""; }, 3000);
+          });
+        } else {
+          promptPreview.select();
+          copyPromptMsg.textContent = "請展開下方框手動複製";
+        }
+      };
+      document.getElementById("btn-save-song").onclick = () => {
+        if (!validatedSong) return;
+        const payload = Object.assign({}, validatedSong, {
+          updatedAt: Date.now()
+        });
+        btnSaveSong.disabled = true;
+        db.ref(`${songsPath}/${payload.id}`).set(payload).then(() => {
+          jsonStatus.className = "status-box ok";
+          jsonStatus.textContent = `🎉 已儲存《${payload.title}》至 Firebase 歌庫！返回遊戲大廳即刻可以揀嚟玩。`;
+          editingSongId = payload.id;
+          btnSaveSong.disabled = false;
+        }).catch((err) => {
+          jsonStatus.className = "status-box err";
+          jsonStatus.textContent = "儲存失敗：" + (err && err.message ? err.message : String(err));
+          btnSaveSong.disabled = false;
+        });
+      };
+      document.getElementById("btn-reset-editor").onclick = resetEditor;
+
+      [inpUrl, inpTitle, inpArtist, inpBpm, inpDiff, inpOffset, inpDuration].forEach((el) => {
+        el.addEventListener("input", () => {
+          refreshPromptPreview();
+          if (inpJson.value.trim()) validateJsonBox();
+        });
+      });
+      inpJson.addEventListener("input", validateJsonBox);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" && document.activeElement && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+          e.preventDefault();
+          recordTap();
+        }
+      });
+
+      refreshPromptPreview();
+    })();
+  </script>
+</body>
+</html>
