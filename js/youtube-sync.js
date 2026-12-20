@@ -56,7 +56,9 @@
     let ready = false;
     let currentVideoId = null;
     let offsetMs = 0;
-    let playbackRate = 1.0;
+    let requestedRate = 1.0;
+    let actualRate = 1.0;
+    let rateAppliedForVideo = false;
 
     let playing = false;
     let ended = false;
@@ -64,6 +66,22 @@
     let anchorPerfMs = 0;
     let lastSyncPerfMs = 0;
     let lastErrorText = "";
+
+    function clampRate(r) {
+      const n = Number(r);
+      if (!Number.isFinite(n) || n <= 0) return 1.0;
+      return Math.max(0.25, Math.min(2.0, n));
+    }
+
+    function readActualRate() {
+      if (player && typeof player.getPlaybackRate === "function") {
+        try {
+          const r = player.getPlaybackRate();
+          if (Number.isFinite(r) && r > 0) return clampRate(r);
+        } catch (_) {}
+      }
+      return actualRate;
+    }
 
     function emitState(stateName, detail) {
       if (onStateChange) onStateChange(stateName, detail);
@@ -97,11 +115,18 @@
                 if (st === PS.PLAYING) {
                   playing = true;
                   ended = false;
+                  if (!rateAppliedForVideo && player && player.setPlaybackRate) {
+                    rateAppliedForVideo = true;
+                    if (requestedRate !== 1.0) {
+                      try { player.setPlaybackRate(requestedRate); } catch (_) {}
+                    }
+                  }
+                  actualRate = readActualRate();
                   const rawSec = player.getCurrentTime ? player.getCurrentTime() : 0;
                   anchorSongMs = rawSec * 1000 + offsetMs;
                   anchorPerfMs = performance.now();
                   lastSyncPerfMs = anchorPerfMs;
-                  emitState("playing", "YouTube 播放中（已同步）");
+                  emitState("playing", `YouTube 播放中（${actualRate.toFixed(2).replace(/\.00$/, "")}x 已同步）`);
                 } else if (st === PS.BUFFERING) {
                   playing = false;
                   emitState("buffering", "YouTube 緩衝／廣告中，樂譜已自動暫停...");
@@ -115,6 +140,18 @@
                 } else if (st === PS.CUED || st === PS.UNSTARTED) {
                   playing = false;
                   emitState("waiting", "等待 YouTube 開始播放（如有廣告請按略過）");
+                }
+              },
+              onPlaybackRateChange(e) {
+                const now = performance.now();
+                if (playing) {
+                  anchorSongMs = anchorSongMs + (now - anchorPerfMs) * actualRate;
+                  anchorPerfMs = now;
+                  lastSyncPerfMs = now;
+                }
+                actualRate = clampRate(e && e.data ? e.data : readActualRate());
+                if (playing) {
+                  emitState("playing", `YouTube 播放中（${actualRate.toFixed(2).replace(/\.00$/, "")}x 已同步）`);
                 }
               },
               onError(e) {
@@ -141,7 +178,9 @@
     function startVideo(opts) {
       currentVideoId = opts.youtubeId;
       offsetMs = Number(opts.offsetMs || 0);
-      playbackRate = Number(opts.playbackRate || 1.0);
+      requestedRate = clampRate(opts.playbackRate || 1.0);
+      actualRate = requestedRate;
+      rateAppliedForVideo = false;
       playing = false;
       ended = false;
       lastErrorText = "";
@@ -151,11 +190,11 @@
       emitState("loading", "正在載入 YouTube 官方播放器...");
 
       return ensurePlayer(currentVideoId).then((p) => {
-        if (p.setPlaybackRate) {
-          try { p.setPlaybackRate(playbackRate); } catch (_) {}
-        }
         if (p.loadVideoById) {
           p.loadVideoById({ videoId: currentVideoId, startSeconds: 0 });
+        }
+        if (p.setPlaybackRate && requestedRate !== 1.0) {
+          try { p.setPlaybackRate(requestedRate); } catch (_) {}
         }
         if (p.playVideo) {
           try { p.playVideo(); } catch (_) {}
@@ -170,19 +209,26 @@
         return anchorSongMs;
       }
 
-      let estMs = anchorSongMs + (now - anchorPerfMs) * playbackRate;
+      let estMs = anchorSongMs + (now - anchorPerfMs) * actualRate;
 
       if (player && player.getCurrentTime && (now - lastSyncPerfMs >= syncIntervalMs)) {
         lastSyncPerfMs = now;
+        const reportedRate = readActualRate();
+        if (Math.abs(reportedRate - actualRate) >= 0.05) {
+          actualRate = reportedRate;
+        }
         const ytMs = player.getCurrentTime() * 1000 + offsetMs;
         const drift = ytMs - estMs;
         const absDrift = Math.abs(drift);
+        const rateScale = Math.max(1, actualRate);
+        const effSnapMs = driftSnapMs * rateScale;
+        const effIgnoreMs = driftIgnoreMs * rateScale;
 
-        if (absDrift > driftSnapMs) {
+        if (absDrift > effSnapMs) {
           estMs = ytMs;
           anchorSongMs = ytMs;
           anchorPerfMs = now;
-        } else if (absDrift > driftIgnoreMs) {
+        } else if (absDrift > effIgnoreMs) {
           estMs = estMs + drift * driftLerp;
           anchorSongMs = estMs;
           anchorPerfMs = now;
@@ -219,7 +265,9 @@
       player = mockPlayer;
       ready = true;
       offsetMs = Number(initOffsetMs || 0);
-      playbackRate = Number(rate || 1.0);
+      requestedRate = clampRate(rate || 1.0);
+      actualRate = requestedRate;
+      rateAppliedForVideo = true;
       playing = true;
       anchorSongMs = offsetMs;
       anchorPerfMs = performance.now();
@@ -235,6 +283,7 @@
       isPlaying() { return playing; },
       isEnded() { return ended; },
       isPausedOrBuffering() { return !playing && !ended; },
+      getPlaybackRate() { return actualRate; },
       getLastError() { return lastErrorText; },
       getCurrentRawSec() { return player && player.getCurrentTime ? player.getCurrentTime() : 0; },
       getDurationSec() { return player && player.getDuration ? player.getDuration() : 0; },

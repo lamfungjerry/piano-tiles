@@ -55,6 +55,14 @@
       return Boolean(externalClock && externalClock.isPausedOrBuffering && externalClock.isPausedOrBuffering());
     }
 
+    function getClockRate() {
+      if (externalClock && externalClock.getPlaybackRate) {
+        const r = Number(externalClock.getPlaybackRate());
+        return r > 0 ? r : 1.0;
+      }
+      return 1.0;
+    }
+
     function getEffectiveSpeedMul(songMs) {
       if (speedMode !== "ramp" || !song) return speedMul;
       const startAt = Math.max(0, introEndMs);
@@ -82,6 +90,8 @@
         perfect: 0,
         great: 0,
         miss: 0,
+        timingErrSum: 0,
+        timingErrCount: 0,
         missFlashAt: -99999,
         popups: [],
         bursts: [],
@@ -141,8 +151,12 @@
 
       if (isClockPaused()) return;
       const songMs = getCurrentSongMs();
-      const latencyComp = source === "keyboard" ? 0 : (getLatencyMs ? getLatencyMs(player) : 0);
-      const compMs = songMs - latencyComp;
+      const clockRate = getClockRate();
+      const rawLatencyMs = source === "keyboard" ? 0 : (getLatencyMs ? getLatencyMs(player) : 0);
+      const compMs = songMs - rawLatencyMs * clockRate;
+      const effPerfectWin = perfectWinMs * clockRate;
+      const effGreatWin = greatWinMs * clockRate;
+      const effHoldGrace = holdGraceMs * clockRate;
 
       if (state === 1) {
         let bestNote = null;
@@ -151,7 +165,7 @@
           const n = ps.notes[i];
           if (n.status !== "pending" || n.lane !== lane) continue;
           const diff = Math.abs(compMs - n.t);
-          if (diff <= greatWinMs && diff < bestDiff) {
+          if (diff <= effGreatWin && diff < bestDiff) {
             bestDiff = diff;
             bestNote = n;
           }
@@ -173,7 +187,11 @@
           return;
         }
 
-        const isPerfect = bestDiff <= perfectWinMs;
+        const signedRealMs = (compMs - bestNote.t) / clockRate;
+        ps.timingErrSum += signedRealMs;
+        ps.timingErrCount += 1;
+
+        const isPerfect = bestDiff <= effPerfectWin;
         ps.combo += 1;
         if (ps.combo > ps.maxCombo) ps.maxCombo = ps.combo;
         const comboBonus = Math.min(60, ps.combo * 2);
@@ -207,7 +225,7 @@
             continue;
           }
           const tailMs = n.t + n.dur;
-          if (compMs >= tailMs - holdGraceMs) {
+          if (compMs >= tailMs - effHoldGrace) {
             n.status = "hit";
             ps.score += scoreHoldComplete;
             pushBurst(ps, lane, songMs);
@@ -251,14 +269,17 @@
         }
 
         const ids = activePlayerIds();
+        const clockRate = getClockRate();
+        const effGreatWin = greatWinMs * clockRate;
         for (let idx = 0; idx < ids.length; idx++) {
           const p = ids[idx];
           const ps = players[p];
-          const compMs = songMs - (getLatencyMs ? getLatencyMs(p) : 0);
+          const rawLat = getLatencyMs ? getLatencyMs(p) : 0;
+          const compMs = songMs - rawLat * clockRate;
 
           for (let i = 0; i < ps.notes.length; i++) {
             const n = ps.notes[i];
-            if (n.status === "pending" && compMs > n.t + greatWinMs) {
+            if (n.status === "pending" && compMs > n.t + effGreatWin) {
               n.status = "missed";
               if (!n.isIntro) {
                 ps.miss += 1;
@@ -335,6 +356,7 @@
         const ps = players[p];
         const total = ps.perfect + ps.great + ps.miss;
         const acc = total > 0 ? Math.round(((ps.perfect + ps.great * 0.65) / total) * 100) : 100;
+        const avgTimingErrMs = ps.timingErrCount > 0 ? Math.round(ps.timingErrSum / ps.timingErrCount) : 0;
         return {
           player: p,
           score: ps.score,
@@ -342,7 +364,9 @@
           perfect: ps.perfect,
           great: ps.great,
           miss: ps.miss,
-          accuracy: acc
+          accuracy: acc,
+          avgTimingErrMs,
+          timingSampleCount: ps.timingErrCount
         };
       });
       return { mode, song, speedMul, speedMode, tileHeight, summary };
@@ -367,7 +391,9 @@
       const hitY = stageH * 0.84;
       const laneW = stageW / laneCount;
       const effectiveSpeed = getEffectiveSpeedMul(songMs);
-      const approachMs = baseApproachMs / effectiveSpeed;
+      const clockRate = getClockRate();
+      const visualMul = Math.max(0.5, effectiveSpeed / clockRate);
+      const approachMs = baseApproachMs / visualMul;
       const pxPerMs = hitY / approachMs;
       const isFever = ps.combo >= 15;
       const isHot = ps.combo >= 8;
@@ -760,7 +786,7 @@
         if (paused !== lastBroadcastPaused || now - lastBroadcastPerfMs >= ctrlSyncIntervalMs) {
           lastBroadcastPerfMs = now;
           lastBroadcastPaused = paused;
-          onSyncBroadcast(songMs, paused);
+          onSyncBroadcast(songMs, paused, getClockRate());
         }
       }
 

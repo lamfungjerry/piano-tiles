@@ -258,6 +258,7 @@
     const fftSize = ConfigGuard.getConfig("BEAT_DETECTOR.FFT_SIZE");
     const fluxK = ConfigGuard.getConfig("BEAT_DETECTOR.FLUX_THRESHOLD_K");
     const minGapMs = ConfigGuard.getConfig("BEAT_DETECTOR.MIN_ONSET_GAP_MS");
+    const captureLatencyCompMs = ConfigGuard.getConfig("BEAT_DETECTOR.CAPTURE_LATENCY_COMP_MS");
 
     let stream = null;
     let audioCtx = null;
@@ -340,7 +341,7 @@
               fftSize
             );
             onsets.push({
-              t: Math.max(0, Math.round(songMs)),
+              t: Math.max(0, Math.round(songMs - captureLatencyCompMs)),
               strength,
               centroid: Number(centroid.toFixed(3)),
               midi

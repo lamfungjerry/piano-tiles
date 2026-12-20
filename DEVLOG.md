@@ -56,4 +56,23 @@
 - **採用方案**：
   - 所有設定集中於 `config.js`（含 `APP_VERSION`），由 `js/config-guard.js` 啟動即 Fail-Fast 驗證，嚴禁 `||` / `??` 預設值。
   - 電腦與手機頂欄一律顯示 `APP_VERSION` 藍色版本標籤，且 `index.html` 載入所有本機 `.js` 時必帶 `?v=<version>` 防止手機快取舊檔。
-- **防回歸守則**：每次發佈更新必須同步遞增 `config.js` 的 `APP_VERSION` 與 `index.html` 的 `?v=`。
+- **防回歸守則**：每次發佈更新必須同步遞增 `config.js` 的 `APP_VERSION` 與 `index.html`、`admin.html` 的 `?v=`。
+
+---
+
+## [2026-12-20] Bug #04：YouTube 2 倍速方塊跳走／消失與「情況 B」方塊集體偏遲
+
+- **現象**：
+  1. 選擇 1.5x / 1.8x / 2.0x 玩 YouTube 歌時，方塊落得極快甚至突然跳走消失，幾乎無法遊玩。
+  2. 部份透過分頁音訊捉拍上架嘅 YouTube 歌，體感上全首歌啲方塊都集體慢半拍（延遲約 60–120ms）。
+- **根本原因**：
+  1. **雙重加速（4 倍速 Bug）**：YouTube 影片以 `clockRate = 2.0` 推進 `songMs`，同時 `host.js` 與 `controller.js` 繪圖時又把 `baseApproachMs` 再除以 `speedMul = 2.0`，導致實際物理下落時間變成 `baseApproachMs / 4`（0.45 秒），再加判定窗口無乘以 `clockRate`，實時容錯縮水一半。
+  2. **YouTube `setPlaybackRate` 失效與硬跳躍**：YouTube IFrame API 在 `loadVideoById` 後經常於 `PLAYING` 瞬間把播放倍率重置回 `1.0`，加上 `DRIFT_SNAP_MS = 220` 無按 `actualRate` 縮放，2x 時微小抖動即觸發強制硬跳（snap），令畫面上嘅方塊瞬間瞬移或消失。
+  3. **分頁音訊捉拍管線延遲**：`getDisplayMedia` + `AnalyserNode` 存在約 60–100ms 緩衝延遲，令捉出嚟嘅 onset 時間戳集體偏遲。
+- **修復方案（v4.6.0）**：
+  1. `js/youtube-sync.js`：於 `PS.PLAYING` 自動重套 `setPlaybackRate`，監聽 `onPlaybackRateChange` 實時追蹤 `actualRate`，按 `actualRate` 縮放漂移閾值（並將 `DRIFT_SNAP_MS` 提升至 `450`），對外暴露 `getPlaybackRate()`。
+  2. `js/host.js` 與 `js/controller.js`：計算 `visualMul = Math.max(0.5, effectiveSpeed / clockRate)` 消除雙重加速；將判定窗口與延遲補償乘以 `clockRate`；並記錄玩家實時平均偏早／偏遲毫秒數於結算畫面提示 `offsetMs` 微調建議。
+  3. `js/beat-detector.js`：新增 `BEAT_DETECTOR.CAPTURE_LATENCY_COMP_MS = 80` 自動預扣分頁音訊擷取延遲。
+  4. `admin.html`：歌庫列表新增一鍵 `-50ms / -20ms / +20ms / +50ms` 實時微調 `offsetMs` 按鈕，並加入一鍵貼上載入、轉 link 自動清空、Step 2→3 跳轉與一鍵覆蓋貼上驗證。
+- **防回歸守則**：
+  - 任何繪圖或判定邏輯若同時使用 `speedMul` 與外部時鐘 `clockRate`，必須除以 `clockRate` 避免雙重加速，並將判定窗口與 `DRIFT_SNAP_MS` 按 `clockRate` 縮放。

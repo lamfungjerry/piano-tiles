@@ -173,7 +173,9 @@
     let previewCtx = previewCanvas && previewCanvas.getContext ? previewCanvas.getContext("2d") : null;
     let previewRaf = null;
     let previewSong = null;
-    let previewStartPerfMs = 0;
+    let previewAnchorSongMs = 0;
+    let previewAnchorPerfMs = 0;
+    let previewClockRate = 1.0;
     let previewSpeedMul = 1.0;
     let previewSpeedMode = "fixed";
     let previewTileH = defaultTileHeight;
@@ -182,6 +184,11 @@
     let previewPausedAtMs = 0;
     let previewIntroEndMs = 0;
     let previewIntroStepMs = 500;
+
+    function getPreviewSongMs() {
+      if (previewPaused) return previewPausedAtMs;
+      return previewAnchorSongMs + (performance.now() - previewAnchorPerfMs) * previewClockRate;
+    }
 
     keysWrap.innerHTML = "";
     keysWrap.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
@@ -216,7 +223,7 @@
 
     function findNearestSongMidi(lane) {
       if (!previewSong || !Array.isArray(previewSong.notes)) return null;
-      const songMs = previewPaused ? previewPausedAtMs : (performance.now() - previewStartPerfMs);
+      const songMs = getPreviewSongMs();
       let bestMidi = null;
       let bestDiff = 420;
       for (let i = 0; i < previewSong.notes.length; i++) {
@@ -316,7 +323,7 @@
 
     function drawPreviewFrame() {
       if (!previewSong || !previewCtx || !previewEnabled) return;
-      const songMs = previewPaused ? previewPausedAtMs : (performance.now() - previewStartPerfMs);
+      const songMs = getPreviewSongMs();
       if (!previewPaused && songMs >= previewSong.durationMs) {
         stopFallingPreview();
         return;
@@ -333,7 +340,8 @@
         const prog = Math.max(0, Math.min(1, (songMs - previewIntroEndMs) / span));
         curSpeedMul = rampStartMul + (rampEndMul - rampStartMul) * prog;
       }
-      const approachMs = baseApproachMs / curSpeedMul;
+      const visualMul = Math.max(0.5, curSpeedMul / previewClockRate);
+      const approachMs = baseApproachMs / visualMul;
       const pxPerMs = hitY / approachMs;
       const scaledShortH = Math.max(36, Math.round(previewTileH * 0.52));
 
@@ -454,12 +462,14 @@
       previewIsYouTube = Boolean(opts.isYouTube);
       previewPaused = Boolean(opts.paused);
       previewPausedAtMs = Number(opts.initialSongMs || 0);
+      previewClockRate = (previewIsYouTube && previewSpeedMode !== "ramp") ? Math.max(0.25, Math.min(2.0, previewSpeedMul)) : 1.0;
       previewIntroEndMs = Math.max(0, Math.round(Number(opts.introEndMs !== undefined ? opts.introEndMs : (opts.song.introEndMs || 0))));
       const songBpm = Number(opts.bpm || opts.song.bpm || 120);
       const rawBeatMs = 60000 / songBpm;
       previewIntroStepMs = songBpm > 165 ? rawBeatMs * 2 : rawBeatMs;
       const compCountdown = Math.max(0, (opts.countdownMs || 0) - (opts.oneWayMs || 0));
-      previewStartPerfMs = performance.now() + compCountdown;
+      previewAnchorSongMs = previewIsYouTube ? previewPausedAtMs : -compCountdown;
+      previewAnchorPerfMs = performance.now();
 
       if (previewEnabled) {
         previewCanvas.style.display = "block";
@@ -468,12 +478,16 @@
       }
     }
 
-    function syncPreviewTime(songMs, paused, oneWayMs) {
+    function syncPreviewTime(songMs, paused, oneWayMs, clockRate) {
       if (!previewSong) return;
       previewPaused = Boolean(paused);
-      const adjustedMs = Number(songMs || 0) + Number(oneWayMs || 0);
+      if (Number.isFinite(Number(clockRate)) && Number(clockRate) > 0) {
+        previewClockRate = Math.max(0.25, Math.min(2.0, Number(clockRate)));
+      }
+      const adjustedMs = Number(songMs || 0) + Number(oneWayMs || 0) * previewClockRate;
       previewPausedAtMs = adjustedMs;
-      previewStartPerfMs = performance.now() - adjustedMs;
+      previewAnchorSongMs = adjustedMs;
+      previewAnchorPerfMs = performance.now();
     }
 
     function stopFallingPreview() {

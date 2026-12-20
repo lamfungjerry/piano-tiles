@@ -1309,7 +1309,7 @@
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
-        <a href="./admin.html?v=4.5.1" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
+        <a href="./admin.html?v=4.6.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -1662,15 +1662,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=4.5.1"></script>
-  <script src="./js/config-guard.js?v=4.5.1"></script>
-  <script src="./js/profiles.js?v=4.5.1"></script>
-  <script src="./js/network.js?v=4.5.1"></script>
-  <script src="./js/controller.js?v=4.5.1"></script>
-  <script src="./js/youtube-sync.js?v=4.5.1"></script>
-  <script src="./js/charts.js?v=4.5.1"></script>
-  <script src="./js/audio-engine.js?v=4.5.1"></script>
-  <script src="./js/host.js?v=4.5.1"></script>
+  <script src="./config.js?v=4.6.0"></script>
+  <script src="./js/config-guard.js?v=4.6.0"></script>
+  <script src="./js/profiles.js?v=4.6.0"></script>
+  <script src="./js/network.js?v=4.6.0"></script>
+  <script src="./js/controller.js?v=4.6.0"></script>
+  <script src="./js/youtube-sync.js?v=4.6.0"></script>
+  <script src="./js/charts.js?v=4.6.0"></script>
+  <script src="./js/audio-engine.js?v=4.6.0"></script>
+  <script src="./js/host.js?v=4.6.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -2159,9 +2159,27 @@
         winnerEl.textContent = getWinnerText(results);
 
         const esc = PianoProfiles.escapeHtml;
+        const isYT = results.song && results.song.source === "youtube";
+        const curOffset = Number(results.song && results.song.offsetMs) || 0;
         results.summary.forEach((item) => {
           const prof = playerProfiles[item.player];
           const avatarHtml = PianoProfiles.renderAvatarHtml(prof, `${item.player}P`, 36);
+          const err = Number(item.avgTimingErrMs) || 0;
+          const samples = Number(item.timingSampleCount) || 0;
+          let timingHtml = "";
+          if (samples >= 5) {
+            const absErr = Math.abs(err);
+            const errLabel = absErr < 8
+              ? "🎯 節拍極準（平均誤差 < 8ms）"
+              : (err > 0 ? `⏱ 平均偏遲 +${err}ms` : `⏱ 平均偏早 ${err}ms`);
+            timingHtml = `<div style="color:#cbd5e1;font-size:12px;">${errLabel}</div>`;
+            if (isYT && samples >= 8 && absErr >= 25) {
+              const delta = Math.round(-err / 10) * 10;
+              const nextOff = curOffset + delta;
+              const signDelta = delta > 0 ? `+${delta}` : String(delta);
+              timingHtml += `<div style="color:#facc15;font-size:11px;line-height:1.4;">💡 建議去管理頁微調此歌偏移 ${signDelta}ms（改為 ${nextOff}ms）</div>`;
+            }
+          }
           const box = document.createElement("div");
           box.className = "result-player-box";
           box.innerHTML = `
@@ -2173,6 +2191,7 @@
             <div>最高連擊：<strong>${item.maxCombo} COMBO</strong></div>
             <div>準確率：<strong>${item.accuracy}%</strong></div>
             <div style="color:#94a3b8;font-size:12px;">PERFECT ${item.perfect} ｜ GREAT ${item.great} ｜ MISS ${item.miss}</div>
+            ${timingHtml}
           `;
           gridEl.appendChild(box);
         });
@@ -2260,9 +2279,9 @@
             clock,
             centerReserveW,
             playerNames,
-            onSyncBroadcast(songMs, paused) {
+            onSyncBroadcast(songMs, paused, clockRate) {
               if (hostSession) {
-                hostSession.broadcastGameEvent({ t: "game_sync", songMs: Math.round(songMs), paused });
+                hostSession.broadcastGameEvent({ t: "game_sync", songMs: Math.round(songMs), paused, clockRate });
               }
             }
           });
@@ -2724,7 +2743,7 @@
               initialSongMs: msg.initialSongMs
             });
           } else if (msg.t === "game_sync") {
-            activeControllerUI.syncPreviewTime(msg.songMs, msg.paused, latestOneWayMs);
+            activeControllerUI.syncPreviewTime(msg.songMs, msg.paused, latestOneWayMs, msg.clockRate);
           } else if (msg.t === "game_stop") {
             activeControllerUI.stopFallingPreview();
           } else if (msg.t === "game_result") {

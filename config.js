@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v4.5.1",
+  APP_VERSION: "v4.6.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -46,7 +46,7 @@ window.CONFIG = {
   YOUTUBE: {
     SYNC_INTERVAL_MS: 300,
     DRIFT_IGNORE_MS: 35,
-    DRIFT_SNAP_MS: 250,
+    DRIFT_SNAP_MS: 450,
     DRIFT_LERP_FACTOR: 0.2,
     CONTROLLER_SYNC_INTERVAL_MS: 1000
   },
@@ -55,7 +55,8 @@ window.CONFIG = {
     FLUX_THRESHOLD_K: 1.45,
     MIN_ONSET_GAP_MS: 180,
     BPM_MIN: 70,
-    BPM_MAX: 180
+    BPM_MAX: 180,
+    CAPTURE_LATENCY_COMP_MS: 80
   },
   CONTROLLER: {
     VIBRATE_MS: 12,
