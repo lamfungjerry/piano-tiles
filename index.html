@@ -3,96 +3,274 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>鋼琴塊兒 Web — Phase 0 驗證</title>
+  <title>鋼琴塊兒 Web — Phase 1 雙手機直連測速</title>
   <style>
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      min-height: 100vh;
+      padding: 0;
+      height: 100%;
       background: #0f172a;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    }
+
+    /* ===== HOST VIEW (電腦端) ===== */
+    #host-view {
+      display: none;
+      max-width: 1080px;
+      margin: 0 auto;
       padding: 20px;
     }
-    .card {
-      width: 100%;
-      max-width: 480px;
+    .host-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 16px 20px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 16px;
-      padding: 24px;
     }
-    h1 { margin: 0 0 16px; font-size: 20px; }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 0;
-      border-bottom: 1px solid #334155;
-      font-size: 14px;
-    }
-    .badge {
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 12px;
-    }
-    .ok { background: #15803d; color: #fff; }
-    .wait { background: #b45309; color: #fff; }
-    .err { background: #b91c1c; color: #fff; }
-    button {
-      margin-top: 18px;
-      width: 100%;
-      padding: 12px;
-      border: 0;
-      border-radius: 10px;
-      background: #3b82f6;
-      color: #fff;
+    .host-title { margin: 0; font-size: 20px; }
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
       font-size: 15px;
+    }
+    .room-code {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #38bdf8;
+    }
+    .btn-sm {
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #334155;
+      color: #f8fafc;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-    button:active { opacity: 0.85; }
-    #log {
-      margin-top: 14px;
+    .btn-sm:hover { background: #475569; }
+    .players-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+    @media (max-width: 760px) {
+      .players-grid { grid-template-columns: 1fr; }
+    }
+    .player-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-top h2 { margin: 0; font-size: 18px; }
+    .badge {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .b-wait { background: #475569; color: #f8fafc; }
+    .b-conn { background: #b45309; color: #fff; }
+    .b-ok { background: #15803d; color: #fff; }
+    .b-err { background: #b91c1c; color: #fff; }
+    .qr-wrap {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .qr-box {
+      width: 156px;
+      height: 156px;
+      background: #fff;
+      padding: 8px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .meta-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
       font-size: 13px;
       color: #cbd5e1;
-      white-space: pre-wrap;
-      word-break: break-all;
+      min-width: 0;
     }
+    .latency-num {
+      font-size: 24px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+    .lanes-preview {
+      display: grid;
+      gap: 10px;
+      height: 140px;
+    }
+    .lane-lamp {
+      border-radius: 12px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #64748b;
+      transition: transform 0.04s, background 0.04s, box-shadow 0.04s;
+    }
+    .lane-lamp.active {
+      color: #0f172a;
+      transform: scale(0.97);
+    }
+    .lane-lamp[data-lane="0"].active { background: #ec4899; border-color: #f472b6; box-shadow: 0 0 24px #ec4899; }
+    .lane-lamp[data-lane="1"].active { background: #facc15; border-color: #fde047; box-shadow: 0 0 24px #facc15; }
+    .lane-lamp[data-lane="2"].active { background: #a855f7; border-color: #c084fc; box-shadow: 0 0 24px #a855f7; }
+    .lane-lamp[data-lane="3"].active { background: #4ade80; border-color: #86efac; box-shadow: 0 0 24px #4ade80; }
+
+    /* ===== CONTROLLER VIEW (手機端) ===== */
+    #ctrl-view {
+      display: none;
+      height: 100%;
+      flex-direction: column;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .ctrl-bar {
+      padding: 12px 16px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .ctrl-banner {
+      display: none;
+      padding: 14px 16px;
+      background: #b91c1c;
+      color: #fff;
+      font-weight: 600;
+      text-align: center;
+      font-size: 14px;
+    }
+    .ctrl-keys {
+      flex: 1;
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+    }
+    .ctrl-key {
+      border-radius: 16px;
+      border: 2px solid #334155;
+      background: #1e293b;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 28px;
+      font-size: 24px;
+      font-weight: 800;
+      color: #94a3b8;
+      touch-action: none;
+    }
+    .ctrl-key[data-lane="0"].pressed { background: #ec4899; color: #fff; border-color: #f9a8d4; box-shadow: 0 0 28px #ec4899; }
+    .ctrl-key[data-lane="1"].pressed { background: #facc15; color: #0f172a; border-color: #fef08a; box-shadow: 0 0 28px #facc15; }
+    .ctrl-key[data-lane="2"].pressed { background: #a855f7; color: #fff; border-color: #d8b4fe; box-shadow: 0 0 28px #a855f7; }
+    .ctrl-key[data-lane="3"].pressed { background: #4ade80; color: #0f172a; border-color: #bbf7d0; box-shadow: 0 0 28px #4ade80; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Phase 0：設定與 Firebase 底座驗證</h1>
-    <div class="row">
-      <span>目前角色模式</span>
-      <span id="role-badge" class="badge wait">偵測中</span>
+  <!-- 電腦主機畫面 -->
+  <div id="host-view">
+    <div class="host-header">
+      <h1 class="host-title">鋼琴塊兒 Web — Phase 1 連線測速</h1>
+      <div class="room-pill">
+        <span>房號</span>
+        <span id="host-room-code" class="room-code">----</span>
+        <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
+        <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
+      </div>
     </div>
-    <div class="row">
-      <span>config.js 驗證</span>
-      <span id="cfg-badge" class="badge wait">檢查中</span>
+
+    <div class="players-grid">
+      <div class="player-card" id="card-p1">
+        <div class="card-top">
+          <h2>1P 手掣（左）</h2>
+          <span id="p1-status" class="badge b-wait">等待掃碼</span>
+        </div>
+        <div class="qr-wrap">
+          <div id="qr-p1" class="qr-box"></div>
+          <div class="meta-col">
+            <div>單程延遲：<span id="p1-lat" class="latency-num">-- ms</span></div>
+            <div>連線類型：<strong id="p1-type">-</strong></div>
+            <div>收到按鍵次數：<strong id="p1-count">0</strong></div>
+            <button id="p1-probe" class="btn-sm" type="button">重新測速</button>
+          </div>
+        </div>
+        <div id="p1-lanes" class="lanes-preview"></div>
+      </div>
+
+      <div class="player-card" id="card-p2">
+        <div class="card-top">
+          <h2>2P 手掣（右）</h2>
+          <span id="p2-status" class="badge b-wait">等待掃碼</span>
+        </div>
+        <div class="qr-wrap">
+          <div id="qr-p2" class="qr-box"></div>
+          <div class="meta-col">
+            <div>單程延遲：<span id="p2-lat" class="latency-num">-- ms</span></div>
+            <div>連線類型：<strong id="p2-type">-</strong></div>
+            <div>收到按鍵次數：<strong id="p2-count">0</strong></div>
+            <button id="p2-probe" class="btn-sm" type="button">重新測速</button>
+          </div>
+        </div>
+        <div id="p2-lanes" class="lanes-preview"></div>
+      </div>
     </div>
-    <div class="row">
-      <span>Firebase 即時連線</span>
-      <span id="fb-badge" class="badge wait">連線中</span>
+  </div>
+
+  <!-- 手機手掣畫面 -->
+  <div id="ctrl-view">
+    <div class="ctrl-bar">
+      <strong id="ctrl-title">手掣</strong>
+      <span id="ctrl-lat">-- ms</span>
+      <span id="ctrl-status" class="badge b-conn">連線中</span>
+      <button id="btn-reconnect" class="btn-sm" type="button">重連</button>
     </div>
-    <div class="row">
-      <span>預設軌道數</span>
-      <span id="lanes-val">-</span>
-    </div>
-    <button id="btn-test-rw" type="button">測試讀寫 Firebase 房間節點</button>
-    <div id="log"></div>
+    <div id="ctrl-banner" class="ctrl-banner"></div>
+    <div id="ctrl-keys" class="ctrl-keys"></div>
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="./config.js"></script>
   <script src="./js/config-guard.js"></script>
+  <script src="./js/network.js"></script>
   <script>
-    (function bootPhase0() {
+    (function bootPhase1() {
       const REQUIRED_KEYS = [
         "FIREBASE.apiKey",
         "FIREBASE.authDomain",
@@ -111,60 +289,214 @@
         "GAME.GREAT_WINDOW_MS",
         "GAME.HOLD_TAIL_GRACE_MS"
       ];
-
       ConfigGuard.validateConfig(REQUIRED_KEYS);
-
-      const cfgBadge = document.getElementById("cfg-badge");
-      cfgBadge.textContent = "通過";
-      cfgBadge.className = "badge ok";
-
-      const params = new URLSearchParams(window.location.search);
-      const room = params.get("room");
-      const player = params.get("p");
-      const roleBadge = document.getElementById("role-badge");
-      if (room && (player === "1" || player === "2")) {
-        roleBadge.textContent = `Controller (${player}P / 房 ${room})`;
-        roleBadge.className = "badge ok";
-      } else {
-        roleBadge.textContent = "Host (電腦主機)";
-        roleBadge.className = "badge ok";
-      }
-
-      document.getElementById("lanes-val").textContent =
-        `${ConfigGuard.getConfig("GAME.DEFAULT_LANES")} 鍵`;
 
       firebase.initializeApp(ConfigGuard.getConfig("FIREBASE"));
       const db = firebase.database();
-      const fbBadge = document.getElementById("fb-badge");
-      const logEl = document.getElementById("log");
+      const laneCount = ConfigGuard.getConfig("GAME.DEFAULT_LANES");
 
-      db.ref(".info/connected").on("value", (snap) => {
-        if (snap.val() === true) {
-          fbBadge.textContent = "已連線";
-          fbBadge.className = "badge ok";
-        } else {
-          fbBadge.textContent = "未連線";
-          fbBadge.className = "badge wait";
-        }
-      });
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get("room");
+      const playerParam = params.get("p");
 
-      document.getElementById("btn-test-rw").addEventListener("click", async () => {
-        const roomsPath = ConfigGuard.getConfig("DB_PATHS.ROOMS");
-        const testRef = db.ref(`${roomsPath}/_phase0_healthcheck`);
-        const now = Date.now();
-        logEl.textContent = "寫入測試中...";
-        try {
-          await testRef.set({ ts: now, ua: navigator.userAgent.slice(0, 40) });
-          const snap = await testRef.once("value");
-          await testRef.remove();
-          logEl.textContent = `讀寫成功！寫入時間戳：${snap.val().ts}（已自動清理測試節點）`;
-        } catch (err) {
-          fbBadge.textContent = "權限失敗";
-          fbBadge.className = "badge err";
-          logEl.textContent = `讀寫失敗：${err.message}`;
-        }
-      });
+      if (roomParam && (playerParam === "1" || playerParam === "2")) {
+        startController(db, roomParam, Number(playerParam), laneCount);
+      } else {
+        startHost(db, laneCount);
+      }
     })();
+
+    function startHost(db, laneCount) {
+      document.getElementById("host-view").style.display = "block";
+      const fbBadge = document.getElementById("host-fb-badge");
+      db.ref(".info/connected").on("value", (snap) => {
+        fbBadge.textContent = snap.val() ? "Firebase 已連線" : "Firebase 未連線";
+        fbBadge.className = snap.val() ? "badge b-ok" : "badge b-conn";
+      });
+
+      const counts = { 1: 0, 2: 0 };
+      const lampEls = { 1: [], 2: [] };
+
+      [1, 2].forEach((p) => {
+        const container = document.getElementById(`p${p}-lanes`);
+        container.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
+        for (let i = 0; i < laneCount; i++) {
+          const el = document.createElement("div");
+          el.className = "lane-lamp";
+          el.dataset.lane = String(i % 4);
+          el.textContent = `鍵 ${i + 1}`;
+          container.appendChild(el);
+          lampEls[p].push(el);
+        }
+      });
+
+      let hostSession = null;
+
+      function initRoom() {
+        if (hostSession) hostSession.destroy();
+        const roomId = PianoNetwork.randomRoomCode();
+        document.getElementById("host-room-code").textContent = roomId;
+
+        const baseUrl = window.location.origin + window.location.pathname;
+        [1, 2].forEach((p) => {
+          counts[p] = 0;
+          document.getElementById(`p${p}-count`).textContent = "0";
+          document.getElementById(`p${p}-lat`).textContent = "-- ms";
+          document.getElementById(`p${p}-type`).textContent = "-";
+          const st = document.getElementById(`p${p}-status`);
+          st.textContent = "等待掃碼";
+          st.className = "badge b-wait";
+
+          const qrEl = document.getElementById(`qr-p${p}`);
+          qrEl.innerHTML = "";
+          const url = `${baseUrl}?room=${roomId}&p=${p}`;
+          new QRCode(qrEl, {
+            text: url,
+            width: 140,
+            height: 140,
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        });
+
+        hostSession = PianoNetwork.createHostSession(db, roomId, {
+          onStatus(p, state, text) {
+            const el = document.getElementById(`p${p}-status`);
+            el.textContent = text;
+            el.className =
+              state === "connected" ? "badge b-ok" :
+              state === "connecting" ? "badge b-conn" :
+              state === "disconnected" ? "badge b-err" : "badge b-wait";
+          },
+          onLatency(p, oneWayMs, rttMs, connType) {
+            document.getElementById(`p${p}-lat`).textContent = `${oneWayMs} ms`;
+            document.getElementById(`p${p}-type`).textContent = connType;
+          },
+          onKey(p, lane, state) {
+            const lamp = lampEls[p][lane];
+            if (!lamp) return;
+            if (state === 1) {
+              lamp.classList.add("active");
+              counts[p] += 1;
+              document.getElementById(`p${p}-count`).textContent = String(counts[p]);
+            } else {
+              lamp.classList.remove("active");
+            }
+          }
+        });
+      }
+
+      document.getElementById("btn-new-room").addEventListener("click", initRoom);
+      document.getElementById("p1-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(1));
+      document.getElementById("p2-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(2));
+
+      initRoom();
+    }
+
+    function startController(db, roomId, player, laneCount) {
+      document.getElementById("ctrl-view").style.display = "flex";
+      document.getElementById("ctrl-title").textContent = `${player}P 手掣（房 ${roomId}）`;
+
+      const statusEl = document.getElementById("ctrl-status");
+      const bannerEl = document.getElementById("ctrl-banner");
+      const latEl = document.getElementById("ctrl-lat");
+      const keysWrap = document.getElementById("ctrl-keys");
+      keysWrap.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
+
+      const controller = PianoNetwork.joinAsController(db, roomId, player, {
+        onStatus(state, text) {
+          statusEl.textContent = text;
+          statusEl.className =
+            state === "connected" ? "badge b-ok" :
+            state === "connecting" ? "badge b-conn" : "badge b-err";
+          if (state === "occupied" || state === "error") {
+            bannerEl.textContent = text;
+            bannerEl.style.display = "block";
+          } else {
+            bannerEl.style.display = "none";
+          }
+        },
+        onLatency(oneWayMs, connType) {
+          latEl.textContent = `${oneWayMs} ms (${connType})`;
+        }
+      });
+
+      document.getElementById("btn-reconnect").addEventListener("click", () => {
+        controller.reconnect();
+      });
+
+      const keyEls = [];
+      for (let i = 0; i < laneCount; i++) {
+        const el = document.createElement("div");
+        el.className = "ctrl-key";
+        el.dataset.lane = String(i % 4);
+        el.textContent = String(i + 1);
+        keysWrap.appendChild(el);
+        keyEls.push(el);
+      }
+
+      // Multi-touch tracking (Touch.identifier -> lane)
+      const activeTouches = new Map();
+      const laneCounts = new Array(laneCount).fill(0);
+
+      function getLaneAtPoint(x, y) {
+        const target = document.elementFromPoint(x, y);
+        if (!target || !target.classList.contains("ctrl-key")) return -1;
+        return keyEls.indexOf(target);
+      }
+
+      function pressLane(lane) {
+        if (lane < 0) return;
+        laneCounts[lane] += 1;
+        if (laneCounts[lane] === 1) {
+          keyEls[lane].classList.add("pressed");
+          controller.sendKey(lane, 1);
+          if (navigator.vibrate) navigator.vibrate(12);
+        }
+      }
+
+      function releaseLane(lane) {
+        if (lane < 0) return;
+        laneCounts[lane] = Math.max(0, laneCounts[lane] - 1);
+        if (laneCounts[lane] === 0) {
+          keyEls[lane].classList.remove("pressed");
+          controller.sendKey(lane, 0);
+        }
+      }
+
+      keysWrap.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          const lane = getLaneAtPoint(t.clientX, t.clientY);
+          if (lane >= 0) {
+            activeTouches.set(t.identifier, lane);
+            pressLane(lane);
+          }
+        }
+      }, { passive: false });
+
+      function handleTouchEnd(e) {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          const lane = activeTouches.get(t.identifier);
+          if (lane !== undefined) {
+            activeTouches.delete(t.identifier);
+            releaseLane(lane);
+          }
+        }
+      }
+
+      keysWrap.addEventListener("touchend", handleTouchEnd, { passive: false });
+      keysWrap.addEventListener("touchcancel", handleTouchEnd, { passive: false });
+
+      // Mouse fallback for desktop testing
+      keyEls.forEach((el, idx) => {
+        el.addEventListener("mousedown", () => pressLane(idx));
+        el.addEventListener("mouseup", () => releaseLane(idx));
+        el.addEventListener("mouseleave", () => {
+          if (laneCounts[idx] > 0) releaseLane(idx);
+        });
+      });
+    }
   </script>
 </body>
 </html>
