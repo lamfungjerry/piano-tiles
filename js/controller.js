@@ -64,51 +64,70 @@
     triggerPianoTone(freq);
   }
 
-  // Unpitched soft mechanical tap (zero tonal pitch so it never clashes with YouTube music)
-  function triggerNeutralTap() {
+  // Unpitched dual-layer tactile click (sub-thump + mechanical snap, zero tonal pitch so it never clashes with music)
+  function triggerTactileClick(cfg) {
     if (!audioCtx) return;
     try {
+      const now = audioCtx.currentTime;
+      const durSec = Math.max(0.008, cfg.clickMs / 1000);
+
+      // Layer 1: Ultra-short low-frequency tactile thump (mimics Taptic Engine impulse)
+      const osc = audioCtx.createOscillator();
+      const thumpGain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(cfg.thumpStartHz, now);
+      osc.frequency.exponentialRampToValueAtTime(cfg.thumpEndHz, now + durSec);
+
+      thumpGain.gain.setValueAtTime(0.001, now);
+      thumpGain.gain.linearRampToValueAtTime(cfg.gain, now + 0.0015);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + durSec + 0.005);
+
+      osc.connect(thumpGain);
+      thumpGain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + durSec + 0.008);
+
+      // Layer 2: Crisp 12ms mechanical switch snap
       const sampleRate = audioCtx.sampleRate || 44100;
       if (!clickBuffer) {
-        const len = Math.floor(sampleRate * 0.018);
+        const len = Math.floor(sampleRate * 0.012);
         clickBuffer = audioCtx.createBuffer(1, len, sampleRate);
         const data = clickBuffer.getChannelData(0);
         for (let i = 0; i < len; i++) {
-          const env = Math.pow(1 - i / len, 3.2);
-          data[i] = (Math.random() * 2 - 1) * env * 0.45;
+          const env = Math.pow(1 - i / len, 3.6);
+          data[i] = (Math.random() * 2 - 1) * env * 0.5;
         }
       }
-      const now = audioCtx.currentTime;
       const src = audioCtx.createBufferSource();
       src.buffer = clickBuffer;
 
       const filter = audioCtx.createBiquadFilter();
       filter.type = "bandpass";
-      filter.frequency.setValueAtTime(1600, now);
-      filter.Q.setValueAtTime(1.2, now);
+      filter.frequency.setValueAtTime(2200, now);
+      filter.Q.setValueAtTime(1.4, now);
 
-      const gain = audioCtx.createGain();
-      gain.gain.setValueAtTime(0.22, now);
+      const snapGain = audioCtx.createGain();
+      snapGain.gain.setValueAtTime(cfg.gain * 0.55, now);
 
       src.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
+      filter.connect(snapGain);
+      snapGain.connect(audioCtx.destination);
       src.start(now);
     } catch (_) {}
   }
 
-  function playNeutralTap() {
+  function playTactileClick(cfg) {
     if (!ensureAudioUnlocked() || !audioCtx) return;
     if (audioCtx.state && audioCtx.state !== "running" && audioCtx.resume) {
       try {
         const p = audioCtx.resume();
         if (p && typeof p.then === "function") {
-          p.then(() => triggerNeutralTap()).catch(() => {});
+          p.then(() => triggerTactileClick(cfg)).catch(() => {});
           return;
         }
       } catch (_) {}
     }
-    triggerNeutralTap();
+    triggerTactileClick(cfg);
   }
 
   function createControllerUI(options) {
@@ -117,13 +136,35 @@
     const laneCount = options.laneCount;
     const onKeyChange = options.onKeyChange;
     const vibrateMs = ConfigGuard.getConfig("CONTROLLER.VIBRATE_MS");
+    const defaultSfxMode = ConfigGuard.getConfig("CONTROLLER.DEFAULT_SFX_MODE");
+    const storagePrefix = ConfigGuard.getConfig("STORAGE_PREFIX");
+    const tactileCfg = {
+      thumpStartHz: ConfigGuard.getConfig("CONTROLLER.TACTILE_THUMP_START_HZ"),
+      thumpEndHz: ConfigGuard.getConfig("CONTROLLER.TACTILE_THUMP_END_HZ"),
+      clickMs: ConfigGuard.getConfig("CONTROLLER.TACTILE_CLICK_MS"),
+      gain: ConfigGuard.getConfig("CONTROLLER.TACTILE_GAIN")
+    };
     const previewFreqs = ConfigGuard.getConfig("CONTROLLER.PREVIEW_FREQS");
     const baseApproachMs = ConfigGuard.getConfig("GAME.APPROACH_TIME_MS");
     const defaultTileHeight = ConfigGuard.getConfig("GAME.DEFAULT_TILE_HEIGHT");
     const rampStartMul = ConfigGuard.getConfig("GAME.RAMP_START_MUL");
     const rampEndMul = ConfigGuard.getConfig("GAME.RAMP_END_MUL");
 
-    let sfxMode = "piano"; // "piano" | "click" | "off"
+    const sfxStorageKey = storagePrefix + "ctrl_sfx_mode";
+    let sfxMode = defaultSfxMode; // "piano" | "click" | "off"
+    try {
+      const savedMode = window.localStorage ? window.localStorage.getItem(sfxStorageKey) : null;
+      if (savedMode === "piano" || savedMode === "click" || savedMode === "off") {
+        sfxMode = savedMode;
+      }
+    } catch (_) {}
+
+    function persistSfxMode(mode) {
+      try {
+        if (window.localStorage) window.localStorage.setItem(sfxStorageKey, mode);
+      } catch (_) {}
+    }
+
     let previewEnabled = true;
     let isLocked = false;
     let destroyed = false;
@@ -146,14 +187,16 @@
     keysWrap.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
 
     const keyEls = [];
+    const rippleEls = [];
     for (let i = 0; i < laneCount; i++) {
       const el = document.createElement("div");
       el.className = "ctrl-key";
       el.dataset.lane = String(i % 4);
       el.dataset.idx = String(i);
-      el.innerHTML = `<span class="key-beam"></span><span class="key-label">${i + 1}</span>`;
+      el.innerHTML = `<span class="key-beam"></span><span class="key-hitbar"></span><span class="key-ripple"></span><span class="key-label">${i + 1}</span>`;
       keysWrap.appendChild(el);
       keyEls.push(el);
+      rippleEls.push(el.querySelector ? el.querySelector(".key-ripple") : null);
     }
 
     const activeTouches = new Map();
@@ -188,20 +231,45 @@
       return bestMidi;
     }
 
-    function pressLane(lane) {
+    function triggerVisualTactile(lane, clientX, clientY) {
+      const keyEl = keyEls[lane];
+      const rippleEl = rippleEls[lane];
+      if (rippleEl && keyEl) {
+        if (typeof clientX === "number" && typeof clientY === "number" && keyEl.getBoundingClientRect) {
+          const rect = keyEl.getBoundingClientRect();
+          if (rect && rect.width > 0 && rect.height > 0) {
+            const rx = Math.max(8, Math.min(rect.width - 8, clientX - rect.left));
+            const ry = Math.max(8, Math.min(rect.height - 8, clientY - rect.top));
+            rippleEl.style.left = `${rx}px`;
+            rippleEl.style.top = `${ry}px`;
+          }
+        }
+        rippleEl.classList.remove("burst");
+        void rippleEl.offsetWidth;
+        rippleEl.classList.add("burst");
+      }
+      if (keysWrap && keysWrap.classList) {
+        keysWrap.classList.remove("tactile-bump");
+        void keysWrap.offsetWidth;
+        keysWrap.classList.add("tactile-bump");
+      }
+    }
+
+    function pressLane(lane, clientX, clientY) {
       if (destroyed || lane < 0 || lane >= laneCount) return;
       laneCounts[lane] += 1;
       if (laneCounts[lane] === 1) {
         keyEls[lane].classList.add("pressed");
+        triggerVisualTactile(lane, clientX, clientY);
         if (onKeyChange) onKeyChange(lane, 1);
         if (sfxMode === "click") {
-          playNeutralTap();
+          playTactileClick(tactileCfg);
         } else if (sfxMode === "piano") {
           const matchedMidi = findNearestSongMidi(lane);
           if (matchedMidi !== null) {
             playKeyTone(midiToFreq(matchedMidi));
           } else if (previewIsYouTube) {
-            playNeutralTap();
+            playTactileClick(tactileCfg);
           } else {
             playKeyTone(previewFreqs[lane % previewFreqs.length]);
           }
@@ -426,7 +494,7 @@
       for (const t of e.changedTouches) {
         const lane = getLaneAtPoint(t.clientX, t.clientY);
         activeTouches.set(t.identifier, lane);
-        if (lane >= 0) pressLane(lane);
+        if (lane >= 0) pressLane(lane, t.clientX, t.clientY);
       }
     }
 
@@ -439,7 +507,7 @@
         if (prevLane !== nextLane) {
           if (prevLane >= 0) releaseLane(prevLane);
           activeTouches.set(t.identifier, nextLane);
-          if (nextLane >= 0) pressLane(nextLane);
+          if (nextLane >= 0) pressLane(nextLane, t.clientX, t.clientY);
         }
       }
     }
@@ -466,9 +534,9 @@
 
     const mouseHandlers = [];
     keyEls.forEach((el, idx) => {
-      const onDown = () => {
+      const onDown = (e) => {
         mouseDownLane = idx;
-        pressLane(idx);
+        pressLane(idx, e && e.clientX, e && e.clientY);
       };
       const onUp = () => {
         if (mouseDownLane === idx) mouseDownLane = -1;
@@ -495,6 +563,7 @@
       setSfxMode(mode) {
         if (mode === "piano" || mode === "click" || mode === "off") {
           sfxMode = mode;
+          persistSfxMode(sfxMode);
           if (sfxMode !== "off") ensureAudioUnlocked();
         }
         return sfxMode;
@@ -505,7 +574,12 @@
       cycleSfxMode() {
         const order = ["piano", "click", "off"];
         sfxMode = order[(order.indexOf(sfxMode) + 1) % order.length];
-        if (sfxMode !== "off") ensureAudioUnlocked();
+        persistSfxMode(sfxMode);
+        if (sfxMode === "click") {
+          playTactileClick(tactileCfg);
+        } else if (sfxMode !== "off") {
+          ensureAudioUnlocked();
+        }
         return sfxMode;
       },
       setPreviewEnabled(enabled) {

@@ -41,7 +41,7 @@
 ## [2026-12-20] 架構守則 #03：iPhone 純網頁震動限制
 
 - **背景**：iOS 所有瀏覽器底層皆為 WebKit，不支援 `navigator.vibrate()`；隱藏 `<input type="checkbox" switch>` 的程式觸發震動手法自 iOS 26.5 起已被 Apple 封鎖。
-- **採用方案**：Android 保留 `navigator.vibrate(12)`；iPhone 改用按下瞬間光柱＋本地 Web Audio 點擊音（經 READY 掣解鎖）作視聽代償。
+- **採用方案**：Android 保留 `navigator.vibrate(12)`；iPhone 改用 **v4.5.1 雙層觸覺回饋方案**：(1) 無音高低頻瞬態「篤」＋機械微響點擊音（14ms，不與原曲撞調，並記憶於 `localStorage`），(2) 0 延遲按鍵下陷、指尖落點光爆波紋與按鍵區微震動畫（支援 `prefers-reduced-motion`）。
 
 ---
 

@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v4.5.0",
+  APP_VERSION: "v4.5.1",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -59,6 +59,11 @@ window.CONFIG = {
   },
   CONTROLLER: {
     VIBRATE_MS: 12,
+    DEFAULT_SFX_MODE: "piano",
+    TACTILE_THUMP_START_HZ: 190,
+    TACTILE_THUMP_END_HZ: 58,
+    TACTILE_CLICK_MS: 14,
+    TACTILE_GAIN: 0.28,
     PREVIEW_FREQS: [523.25, 587.33, 659.25, 783.99, 880.0]
   },
   PROFILE: {
