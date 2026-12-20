@@ -1,12 +1,13 @@
 window.CONFIG = {
   FIREBASE: {
-    apiKey: "YOUR_API_KEY",
-    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-    databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
-    projectId: "YOUR_PROJECT_ID",
-    storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-    messagingSenderId: "YOUR_SENDER_ID",
-    appId: "YOUR_APP_ID"
+    apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
+    authDomain: "piano-tiles-88fbf.firebaseapp.com",
+    databaseURL: "https://piano-tiles-88fbf-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "piano-tiles-88fbf",
+    storageBucket: "piano-tiles-88fbf.firebasestorage.app",
+    messagingSenderId: "1048989219769",
+    appId: "1:1048989219769:web:cb15be84c09c1f07965468",
+    measurementId: "G-B5SQCWXQ8M"
   },
   DB_PATHS: {
     ROOMS: "piano_tiles_rooms",
