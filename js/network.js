@@ -160,6 +160,7 @@
       slot.pingPending.clear();
       slot.rttSamples = [];
       setSlotStateInDb(slot.player, "open");
+      if (callbacks.onReady) callbacks.onReady(slot.player, false);
       emitDebug(slot);
       if (notifyStatus && wasConnected && callbacks.onStatus) {
         log(slot.player, `SLOT_RELEASED (${statusText || "disconnected"})`);
@@ -256,6 +257,14 @@
         if (callbacks.onKey) callbacks.onKey(player, msg.k, msg.s);
       });
 
+      fbRef.child("ready").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || slot.transport !== "firebase") return;
+        slot.lastSeen = Date.now();
+        log(player, `READY_STATE=${Boolean(msg.v)}`);
+        if (callbacks.onReady) callbacks.onReady(player, Boolean(msg.v));
+      });
+
       fbRef.child("pong").on("value", (snap) => {
         const msg = snap.val();
         if (!msg || slot.transport !== "firebase") return;
@@ -317,6 +326,9 @@
 
         if (msg.t === "key") {
           if (callbacks.onKey) callbacks.onKey(player, msg.k, msg.s);
+        } else if (msg.t === "ready") {
+          log(player, `READY_STATE=${Boolean(msg.v)}`);
+          if (callbacks.onReady) callbacks.onReady(player, Boolean(msg.v));
         } else if (msg.t === "hb") {
           // Heartbeat updates lastSeen
         } else if (msg.t === "leave") {
@@ -789,6 +801,18 @@
         if (transport === "firebase") {
           keySeq += 1;
           fbRef.child("key").set({ k: lane, s: state, seq: keySeq, ts: Date.now() });
+          return true;
+        }
+        return false;
+      },
+      sendReady(ready) {
+        const val = Boolean(ready);
+        if (transport === "webrtc" && dc && dc.readyState === "open") {
+          dc.send(JSON.stringify({ t: "ready", v: val }));
+          return true;
+        }
+        if (transport === "firebase") {
+          fbRef.child("ready").set({ v: val, ts: Date.now() });
           return true;
         }
         return false;

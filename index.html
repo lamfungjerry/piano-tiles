@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>鋼琴塊兒 Web — Phase 1 雙手機直連測速</title>
+  <title>鋼琴塊兒 Web — Phase 2 手掣手感與準備就緒</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -26,18 +26,37 @@
       vertical-align: middle;
     }
     .btn-sm {
-      padding: 8px 12px;
+      padding: 7px 11px;
       border: 0;
       border-radius: 8px;
       background: #334155;
       color: #f8fafc;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
     .btn-sm:hover { background: #475569; }
+    .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
     .btn-danger { background: #991b1b; }
     .btn-danger:hover { background: #b91c1c; }
+    .btn-ready {
+      background: #2563eb;
+      color: #fff;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      border-radius: 10px;
+      border: 0;
+      cursor: pointer;
+    }
+    .btn-ready.is-ready {
+      background: #16a34a;
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.55);
+    }
+    .btn-lock.is-locked {
+      background: #d97706;
+      color: #fff;
+    }
     .badge {
       padding: 4px 10px;
       border-radius: 999px;
@@ -48,6 +67,7 @@
     .b-conn { background: #b45309; color: #fff; }
     .b-ok { background: #15803d; color: #fff; }
     .b-err { background: #b91c1c; color: #fff; }
+    .b-ready { background: #0284c7; color: #fff; }
 
     /* ===== HOST VIEW (電腦端) ===== */
     #host-view {
@@ -103,8 +123,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
     .card-top h2 { margin: 0; font-size: 18px; }
+    .card-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .qr-wrap {
       display: flex;
       align-items: center;
@@ -172,7 +198,7 @@
       -webkit-touch-callout: none;
     }
     .ctrl-bar {
-      padding: 10px 12px;
+      padding: 8px 12px;
       background: #1e293b;
       border-bottom: 1px solid #334155;
       display: flex;
@@ -180,12 +206,32 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      font-size: 13px;
+      font-size: 12px;
     }
     .ctrl-bar-group {
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ctrl-ready-strip {
+      padding: 8px 12px;
+      background: #0b1220;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ctrl-ready-hint {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    #ctrl-view.locked .ctrl-collapsible {
+      display: none;
+    }
+    #ctrl-view.locked .ctrl-bar {
+      opacity: 0.72;
     }
     .ctrl-banner {
       display: none;
@@ -203,6 +249,8 @@
       padding: 12px;
     }
     .ctrl-key {
+      position: relative;
+      overflow: hidden;
       border-radius: 16px;
       border: 2px solid #334155;
       background: #1e293b;
@@ -214,11 +262,34 @@
       font-weight: 800;
       color: #94a3b8;
       touch-action: none;
+      transition: transform 0.03s;
+    }
+    .ctrl-key .key-beam {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.05s;
+    }
+    .ctrl-key .key-label {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .ctrl-key.pressed {
+      transform: scale(0.98);
+    }
+    .ctrl-key.pressed .key-beam {
+      opacity: 1;
     }
     .ctrl-key[data-lane="0"].pressed { background: #ec4899; color: #fff; border-color: #f9a8d4; box-shadow: 0 0 28px #ec4899; }
+    .ctrl-key[data-lane="0"] .key-beam { background: linear-gradient(to top, rgba(236,72,153,0.9), rgba(249,168,212,0.25)); }
     .ctrl-key[data-lane="1"].pressed { background: #facc15; color: #0f172a; border-color: #fef08a; box-shadow: 0 0 28px #facc15; }
+    .ctrl-key[data-lane="1"] .key-beam { background: linear-gradient(to top, rgba(250,204,21,0.9), rgba(254,240,138,0.25)); }
     .ctrl-key[data-lane="2"].pressed { background: #a855f7; color: #fff; border-color: #d8b4fe; box-shadow: 0 0 28px #a855f7; }
+    .ctrl-key[data-lane="2"] .key-beam { background: linear-gradient(to top, rgba(168,85,247,0.9), rgba(216,180,254,0.25)); }
     .ctrl-key[data-lane="3"].pressed { background: #4ade80; color: #0f172a; border-color: #bbf7d0; box-shadow: 0 0 28px #4ade80; }
+    .ctrl-key[data-lane="3"] .key-beam { background: linear-gradient(to top, rgba(74,222,128,0.9), rgba(187,247,208,0.25)); }
 
     /* ===== LOBBY VIEW (手機換房／手動輸入房號揀位) ===== */
     #lobby-view {
@@ -303,7 +374,7 @@
   <div id="host-view">
     <div class="host-header">
       <h1 class="host-title">
-        <span>鋼琴塊兒 Web — Phase 1</span>
+        <span>鋼琴塊兒 Web — Phase 2</span>
         <span class="ver-tag js-ver-tag"></span>
       </h1>
       <div class="room-pill">
@@ -318,7 +389,10 @@
       <div class="player-card" id="card-p1">
         <div class="card-top">
           <h2>1P 手掣（左）</h2>
-          <span id="p1-status" class="badge b-wait">等待掃碼</span>
+          <div class="card-badges">
+            <span id="p1-ready" class="badge b-wait">未準備</span>
+            <span id="p1-status" class="badge b-wait">等待掃碼</span>
+          </div>
         </div>
         <div class="qr-wrap">
           <div id="qr-p1" class="qr-box"></div>
@@ -336,7 +410,10 @@
       <div class="player-card" id="card-p2">
         <div class="card-top">
           <h2>2P 手掣（右）</h2>
-          <span id="p2-status" class="badge b-wait">等待掃碼</span>
+          <div class="card-badges">
+            <span id="p2-ready" class="badge b-wait">未準備</span>
+            <span id="p2-status" class="badge b-wait">等待掃碼</span>
+          </div>
         </div>
         <div class="qr-wrap">
           <div id="qr-p2" class="qr-box"></div>
@@ -368,16 +445,24 @@
       <div class="ctrl-bar-group">
         <strong id="ctrl-title">手掣</strong>
         <span class="ver-tag js-ver-tag"></span>
-      </div>
-      <div class="ctrl-bar-group">
         <span id="ctrl-lat">-- ms</span>
         <span id="ctrl-status" class="badge b-conn">連線中</span>
-        <button id="btn-reconnect" class="btn-sm" type="button">重連</button>
-        <button id="btn-leave-room" class="btn-sm btn-danger" type="button">退出換房</button>
+      </div>
+      <div class="ctrl-bar-group">
+        <button id="btn-sfx" class="btn-sm" type="button">音效: 開</button>
+        <button id="btn-lock" class="btn-sm btn-lock" type="button">鎖定頂欄</button>
+        <button id="btn-reconnect" class="btn-sm ctrl-lockable" type="button">重連</button>
+        <button id="btn-leave-room" class="btn-sm btn-danger ctrl-lockable" type="button">退出換房</button>
       </div>
     </div>
-    <div id="ctrl-debug" style="padding:4px 16px;font-size:11px;color:#94a3b8;background:#0f172a;border-bottom:1px solid #1e293b;">ICE: idle</div>
-    <details style="background:#0f172a;border-bottom:1px solid #1e293b;padding:4px 16px;">
+
+    <div class="ctrl-ready-strip">
+      <span id="ctrl-ready-hint" class="ctrl-ready-hint">點按 READY 解鎖手機按鍵音效並通知主機準備就緒</span>
+      <button id="btn-ready" class="btn-ready" type="button">READY 準備</button>
+    </div>
+
+    <div id="ctrl-debug" class="ctrl-collapsible" style="padding:4px 16px;font-size:11px;color:#94a3b8;background:#0f172a;border-bottom:1px solid #1e293b;">ICE: idle</div>
+    <details class="ctrl-collapsible" style="background:#0f172a;border-bottom:1px solid #1e293b;padding:4px 16px;">
       <summary style="cursor:pointer;font-size:11px;color:#64748b;">連線診斷 Log（出錯時點開複製）</summary>
       <div style="margin:6px 0;display:flex;gap:8px;">
         <button id="btn-ctrl-copy-log" class="btn-sm" type="button">一鍵複製 Log</button>
@@ -416,9 +501,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=1.3.1"></script>
-  <script src="./js/config-guard.js?v=1.3.1"></script>
-  <script src="./js/network.js?v=1.3.1"></script>
+  <script src="./config.js?v=2.0.0"></script>
+  <script src="./js/config-guard.js?v=2.0.0"></script>
+  <script src="./js/network.js?v=2.0.0"></script>
+  <script src="./js/controller.js?v=2.0.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -439,7 +525,7 @@
     });
 
     let activeController = null;
-    let ctrlKeysInitialized = false;
+    let activeControllerUI = null;
     let stopLobbyWatch = null;
 
     function showOnlyView(viewId) {
@@ -474,6 +560,12 @@
 
       let hostSession = null;
 
+      function setReadyBadge(p, isReady) {
+        const el = document.getElementById(`p${p}-ready`);
+        el.textContent = isReady ? "READY ✓" : "未準備";
+        el.className = isReady ? "badge b-ready" : "badge b-wait";
+      }
+
       function initRoom() {
         if (hostSession) hostSession.destroy();
         const roomId = PianoNetwork.randomRoomCode();
@@ -485,6 +577,7 @@
           document.getElementById(`p${p}-count`).textContent = "0";
           document.getElementById(`p${p}-lat`).textContent = "-- ms";
           document.getElementById(`p${p}-type`).textContent = "-";
+          setReadyBadge(p, false);
           const st = document.getElementById(`p${p}-status`);
           st.textContent = "等待掃碼";
           st.className = "badge b-wait";
@@ -508,6 +601,9 @@
               state === "connected" ? "badge b-ok" :
               state === "connecting" ? "badge b-conn" :
               state === "disconnected" ? "badge b-err" : "badge b-wait";
+          },
+          onReady(p, isReady) {
+            setReadyBadge(p, isReady);
           },
           onLatency(p, oneWayMs, rttMs, connType) {
             document.getElementById(`p${p}-lat`).textContent = `${oneWayMs} ms`;
@@ -549,14 +645,20 @@
       initRoom();
     }
 
-
-
     function startController(db, roomId, player, laneCount) {
+      if (activeControllerUI) {
+        activeControllerUI.destroy();
+        activeControllerUI = null;
+      }
       if (activeController) {
         activeController.destroy();
         activeController = null;
       }
+
+      const ctrlView = document.getElementById("ctrl-view");
+      ctrlView.classList.remove("locked");
       showOnlyView("ctrl-view");
+
       document.getElementById("ctrl-title").textContent = `${player}P（房 ${roomId}）`;
       document.getElementById("ctrl-lat").textContent = "-- ms";
       document.getElementById("ctrl-log-box").textContent = "";
@@ -565,6 +667,12 @@
       const bannerEl = document.getElementById("ctrl-banner");
       const latEl = document.getElementById("ctrl-lat");
       const keysWrap = document.getElementById("ctrl-keys");
+      const btnReady = document.getElementById("btn-ready");
+      const readyHint = document.getElementById("ctrl-ready-hint");
+      const btnSfx = document.getElementById("btn-sfx");
+      const btnLock = document.getElementById("btn-lock");
+      const btnReconnect = document.getElementById("btn-reconnect");
+      const btnLeave = document.getElementById("btn-leave-room");
 
       const controller = PianoNetwork.joinAsController(db, roomId, player, {
         onStatus(state, text) {
@@ -577,6 +685,9 @@
             bannerEl.style.display = "block";
           } else {
             bannerEl.style.display = "none";
+          }
+          if (state === "connected" && activeControllerUI && activeControllerUI.isReady()) {
+            controller.sendReady(true);
           }
         },
         onLatency(oneWayMs, connType) {
@@ -593,8 +704,69 @@
       });
       activeController = controller;
 
-      document.getElementById("btn-reconnect").onclick = () => controller.reconnect();
-      document.getElementById("btn-leave-room").onclick = () => {
+      const ui = PianoController.createControllerUI({
+        keysWrap,
+        laneCount,
+        onKeyChange(lane, state) {
+          if (activeController) activeController.sendKey(lane, state);
+        }
+      });
+      activeControllerUI = ui;
+
+      function syncReadyUI() {
+        const ready = ui.isReady();
+        btnReady.classList.toggle("is-ready", ready);
+        btnReady.textContent = ready ? "已就緒 READY ✓" : "READY 準備";
+        readyHint.textContent = ready
+          ? "已解鎖按鍵音效並通知主機，隨時可以開始！"
+          : "點按 READY 解鎖手機按鍵音效並通知主機準備就緒";
+      }
+
+      function syncSfxUI() {
+        btnSfx.textContent = ui.isSfxEnabled() ? "音效: 開" : "音效: 關";
+      }
+
+      function syncLockUI() {
+        const locked = ui.isLocked();
+        ctrlView.classList.toggle("locked", locked);
+        btnLock.classList.toggle("is-locked", locked);
+        btnLock.textContent = locked ? "已鎖定（點此解鎖）" : "鎖定頂欄";
+        btnReconnect.disabled = locked;
+        btnLeave.disabled = locked;
+      }
+
+      syncReadyUI();
+      syncSfxUI();
+      syncLockUI();
+
+      btnReady.onclick = () => {
+        const next = !ui.isReady();
+        ui.setReady(next);
+        if (next) ui.unlockAudio();
+        controller.sendReady(next);
+        syncReadyUI();
+      };
+
+      btnSfx.onclick = () => {
+        ui.setSfxEnabled(!ui.isSfxEnabled());
+        syncSfxUI();
+      };
+
+      btnLock.onclick = () => {
+        ui.setLocked(!ui.isLocked());
+        syncLockUI();
+      };
+
+      btnReconnect.onclick = () => {
+        if (ui.isLocked()) return;
+        ui.releaseAllKeys();
+        controller.reconnect();
+      };
+
+      btnLeave.onclick = () => {
+        if (ui.isLocked()) return;
+        ui.destroy();
+        activeControllerUI = null;
         controller.leave();
         activeController = null;
         const url = new URL(window.location.href);
@@ -603,88 +775,12 @@
         window.history.replaceState({}, "", url.toString());
         openLobby(db, laneCount, roomId);
       };
+
       document.getElementById("btn-ctrl-copy-log").onclick = () => {
         const txt = document.getElementById("ctrl-log-box").textContent;
         navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert("已複製手機端 Log"));
       };
-
-      if (!ctrlKeysInitialized) {
-        ctrlKeysInitialized = true;
-        keysWrap.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
-        const keyEls = [];
-        for (let i = 0; i < laneCount; i++) {
-          const el = document.createElement("div");
-          el.className = "ctrl-key";
-          el.dataset.lane = String(i % 4);
-          el.textContent = String(i + 1);
-          keysWrap.appendChild(el);
-          keyEls.push(el);
-        }
-
-        const activeTouches = new Map();
-        const laneCounts = new Array(laneCount).fill(0);
-
-        function getLaneAtPoint(x, y) {
-          const target = document.elementFromPoint(x, y);
-          if (!target || !target.classList.contains("ctrl-key")) return -1;
-          return keyEls.indexOf(target);
-        }
-
-        function pressLane(lane) {
-          if (lane < 0) return;
-          laneCounts[lane] += 1;
-          if (laneCounts[lane] === 1) {
-            keyEls[lane].classList.add("pressed");
-            if (activeController) activeController.sendKey(lane, 1);
-            if (navigator.vibrate) navigator.vibrate(12);
-          }
-        }
-
-        function releaseLane(lane) {
-          if (lane < 0) return;
-          laneCounts[lane] = Math.max(0, laneCounts[lane] - 1);
-          if (laneCounts[lane] === 0) {
-            keyEls[lane].classList.remove("pressed");
-            if (activeController) activeController.sendKey(lane, 0);
-          }
-        }
-
-        keysWrap.addEventListener("touchstart", (e) => {
-          e.preventDefault();
-          for (const t of e.changedTouches) {
-            const lane = getLaneAtPoint(t.clientX, t.clientY);
-            if (lane >= 0) {
-              activeTouches.set(t.identifier, lane);
-              pressLane(lane);
-            }
-          }
-        }, { passive: false });
-
-        function handleTouchEnd(e) {
-          e.preventDefault();
-          for (const t of e.changedTouches) {
-            const lane = activeTouches.get(t.identifier);
-            if (lane !== undefined) {
-              activeTouches.delete(t.identifier);
-              releaseLane(lane);
-            }
-          }
-        }
-
-        keysWrap.addEventListener("touchend", handleTouchEnd, { passive: false });
-        keysWrap.addEventListener("touchcancel", handleTouchEnd, { passive: false });
-
-        keyEls.forEach((el, idx) => {
-          el.addEventListener("mousedown", () => pressLane(idx));
-          el.addEventListener("mouseup", () => releaseLane(idx));
-          el.addEventListener("mouseleave", () => {
-            if (laneCounts[idx] > 0) releaseLane(idx);
-          });
-        });
-      }
     }
-
-
 
     function openLobby(db, laneCount, initialRoom) {
       if (stopLobbyWatch) {
@@ -785,7 +881,9 @@
         "GAME.APPROACH_TIME_MS",
         "GAME.PERFECT_WINDOW_MS",
         "GAME.GREAT_WINDOW_MS",
-        "GAME.HOLD_TAIL_GRACE_MS"
+        "GAME.HOLD_TAIL_GRACE_MS",
+        "CONTROLLER.VIBRATE_MS",
+        "CONTROLLER.PREVIEW_FREQS"
       ];
       ConfigGuard.validateConfig(REQUIRED_KEYS);
 

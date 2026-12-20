@@ -52,8 +52,8 @@ piano-tiles/
 ## 開發階段進度
 
 - [x] **Phase 0**：單一設定中心 `config.js`、Fail-Fast 紅底報錯、GitHub Pages 與 Firebase 讀寫驗證
-- [ ] **Phase 1**：QR Code 雙手機掃碼配對、WebRTC 局域網 P2P 直連、實時延遲測速、防搶位與斷線重連（程式碼已完成，待實機驗收）
-- [ ] **Phase 2**：手機手掣端深度打磨（`READY` 解鎖 iOS 音效、防誤觸鎖定、滑出鍵位防卡鍵）
+- [x] **Phase 1**：QR Code 雙手機掃碼配對、WebRTC 局域網 P2P 直連＋3.5 秒 Firebase 自動備援、實時延遲測速、防搶位、退出換房與即時診斷 Log（實機雙機驗收通過）
+- [x] **Phase 2**：手機手掣端深度打磨（`READY` 解鎖 iOS 音效並同步主機、防誤觸頂欄鎖定、滑出鍵位防卡鍵、本機光柱與音效回饋）
 - [ ] **Phase 3**：電腦端音遊核心引擎（支援單人 1P / 雙人 1P vs 2P、電腦鍵盤模式、短塊＋長按塊 Hold 判定、Web Audio 主時鐘、1 秒重開）
 - [ ] **Phase 4**：曲庫擴充（MIDI 轉譜／自訂 JSON）、主題皮膚切換、Firebase 屋企排行榜
 
