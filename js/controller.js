@@ -136,6 +136,8 @@
     let previewIsYouTube = false;
     let previewPaused = false;
     let previewPausedAtMs = 0;
+    let previewIntroEndMs = 0;
+    let previewIntroStepMs = 500;
 
     keysWrap.innerHTML = "";
     keysWrap.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
@@ -271,6 +273,57 @@
         previewCtx.stroke();
       }
 
+      const inWarmup = previewIntroEndMs > 0 && songMs < previewIntroEndMs;
+      const inStartFlash = previewIntroEndMs > 0 && songMs >= previewIntroEndMs && songMs < previewIntroEndMs + 820;
+
+      if (inWarmup && !previewPaused) {
+        const rem = previewIntroEndMs - songMs;
+        const countWin = previewIntroStepMs * 3;
+        previewCtx.save();
+        previewCtx.textAlign = "center";
+        previewCtx.textBaseline = "middle";
+        if (rem > countWin) {
+          const pulse = 0.5 + 0.5 * Math.sin(songMs / 260);
+          previewCtx.globalAlpha = 0.36 + pulse * 0.2;
+          previewCtx.fillStyle = pulse > 0.5 ? "#38bdf8" : "#facc15";
+          previewCtx.font = "900 38px system-ui, sans-serif";
+          previewCtx.fillText("READY", w / 2, h * 0.42);
+          previewCtx.globalAlpha = 0.78;
+          previewCtx.fillStyle = "#bae6fd";
+          previewCtx.font = "800 12px system-ui, sans-serif";
+          previewCtx.fillText("前奏練習 · 暫不計分", w / 2, h * 0.42 + 28);
+        } else {
+          const stepNum = Math.min(3, Math.max(1, Math.ceil(rem / previewIntroStepMs)));
+          const numColors = { 3: "#38bdf8", 2: "#facc15", 1: "#f472b6" };
+          previewCtx.globalAlpha = 0.9;
+          previewCtx.fillStyle = numColors[stepNum] || "#facc15";
+          previewCtx.font = "900 58px system-ui, sans-serif";
+          previewCtx.fillText(String(stepNum), w / 2, h * 0.46);
+        }
+        previewCtx.restore();
+      } else if (inStartFlash && !previewPaused) {
+        const p = (songMs - previewIntroEndMs) / 820;
+        previewCtx.save();
+        previewCtx.globalAlpha = Math.max(0, 1 - p) * 0.95;
+        previewCtx.fillStyle = "#facc15";
+        previewCtx.font = "900 44px system-ui, sans-serif";
+        previewCtx.textAlign = "center";
+        previewCtx.textBaseline = "middle";
+        previewCtx.fillText("START!", w / 2, h * 0.46);
+        previewCtx.restore();
+      }
+
+      if (previewIntroEndMs > 0) {
+        const startLineY = hitY - (previewIntroEndMs - songMs) * pxPerMs;
+        if (startLineY >= -12 && startLineY <= h + 12) {
+          previewCtx.fillStyle = "#facc15";
+          previewCtx.fillRect(0, startLineY - 2, w, 4);
+          previewCtx.font = "900 10px system-ui, sans-serif";
+          previewCtx.textAlign = "center";
+          previewCtx.fillText("★ START ★", w / 2, startLineY - 6);
+        }
+      }
+
       const notes = previewSong.notes;
       for (let i = 0; i < notes.length; i++) {
         const n = notes[i];
@@ -281,18 +334,19 @@
 
         const lx = lane * laneW + 5;
         const tw = laneW - 10;
-        const col = LANE_COLORS[lane % LANE_COLORS.length];
+        const isPractice = previewIntroEndMs > 0 && n.t < previewIntroEndMs;
+        const col = isPractice ? "rgba(56,189,248,0.58)" : LANE_COLORS[lane % LANE_COLORS.length];
 
         previewCtx.fillStyle = col;
         const topY = Math.max(-10, tailY);
         const bh = Math.max(24, Math.min(hitY, headY) - topY);
         previewCtx.fillRect(lx, topY, tw, bh);
 
-        previewCtx.fillStyle = "rgba(255,255,255,0.75)";
+        previewCtx.fillStyle = isPractice ? "rgba(224,242,254,0.65)" : "rgba(255,255,255,0.75)";
         previewCtx.fillRect(lx + 2, Math.min(hitY, headY) - 6, tw - 4, 5);
       }
 
-      previewCtx.fillStyle = "#e2e8f0";
+      previewCtx.fillStyle = inStartFlash ? "#facc15" : (inWarmup ? "#38bdf8" : "#e2e8f0");
       previewCtx.fillRect(0, hitY - 2, w, 4);
 
       if (previewPaused) {
@@ -302,7 +356,7 @@
         previewCtx.font = "700 14px system-ui, sans-serif";
         previewCtx.textAlign = "center";
         previewCtx.fillText("等待主機 YouTube 播放...", w / 2, h / 2);
-      } else if (songMs < 0) {
+      } else if (previewIntroEndMs <= 0 && songMs < 0) {
         const num = Math.max(1, Math.ceil(-songMs / 800));
         previewCtx.fillStyle = "#f8fafc";
         previewCtx.font = "900 44px system-ui, sans-serif";
@@ -322,6 +376,10 @@
       previewIsYouTube = Boolean(opts.isYouTube);
       previewPaused = Boolean(opts.paused);
       previewPausedAtMs = Number(opts.initialSongMs || 0);
+      previewIntroEndMs = Math.max(0, Math.round(Number(opts.introEndMs !== undefined ? opts.introEndMs : (opts.song.introEndMs || 0))));
+      const songBpm = Number(opts.bpm || opts.song.bpm || 120);
+      const rawBeatMs = 60000 / songBpm;
+      previewIntroStepMs = songBpm > 165 ? rawBeatMs * 2 : rawBeatMs;
       const compCountdown = Math.max(0, (opts.countdownMs || 0) - (opts.oneWayMs || 0));
       previewStartPerfMs = performance.now() + compCountdown;
 

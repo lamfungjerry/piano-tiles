@@ -216,15 +216,15 @@
 
   const BUILTIN_SONGS = [
     Object.assign(
-      { id: "twinkle", source: "builtin", title: "小星星變奏（入門）", difficulty: "Easy", bpm: 112 },
+      { id: "twinkle", source: "builtin", title: "小星星變奏（入門）", difficulty: "Easy", bpm: 112, introEndMs: Math.round((8 * 60000) / 112) },
       buildChartFromSteps(112, twinkleSteps, twinkleChords)
     ),
     Object.assign(
-      { id: "ode", source: "builtin", title: "歡樂頌（進階）", difficulty: "Normal", bpm: 128 },
+      { id: "ode", source: "builtin", title: "歡樂頌（進階）", difficulty: "Normal", bpm: 128, introEndMs: Math.round((8 * 60000) / 128) },
       buildChartFromSteps(128, odeSteps, odeChords)
     ),
     Object.assign(
-      { id: "canon", source: "builtin", title: "卡農快板（挑戰）", difficulty: "Hard", bpm: 144 },
+      { id: "canon", source: "builtin", title: "卡農快板（挑戰）", difficulty: "Hard", bpm: 144, introEndMs: Math.round((8 * 60000) / 144) },
       buildChartFromSteps(144, canonSteps, canonChords)
     )
   ];
@@ -276,6 +276,7 @@
     }
 
     const offsetMs = Number.isFinite(Number(obj.offsetMs)) ? Math.round(Number(obj.offsetMs)) : 0;
+    const introEndMs = Number.isFinite(Number(obj.introEndMs)) ? Math.max(0, Math.round(Number(obj.introEndMs))) : 0;
     const artist = typeof obj.artist === "string" ? obj.artist.trim() : "";
     const difficulty = typeof obj.difficulty === "string" && obj.difficulty.trim()
       ? obj.difficulty.trim()
@@ -342,6 +343,7 @@
       youtubeId,
       bpm: Math.round(bpm),
       offsetMs,
+      introEndMs,
       durationMs,
       enabled: obj.enabled !== false,
       notes: cleanNotes
@@ -363,6 +365,7 @@
     const laneCount = opts.laneCount || 4;
     const bpm = Number(opts.bpm) || 120;
     const offsetMs = Number(opts.offsetMs) || 0;
+    const introEndMs = Math.max(0, Math.round(Number(opts.introEndMs !== undefined ? opts.introEndMs : (opts.draftChart && opts.draftChart.introEndMs) || 0)));
     const durationSec = Number(opts.durationSec) || 180;
     const diff = opts.difficulty || "Normal";
     const diffRule =
@@ -388,6 +391,7 @@
         youtubeId: opts.youtubeId || opts.draftChart.youtubeId || "",
         bpm,
         offsetMs,
+        introEndMs,
         durationMs: durationSec * 1000,
         notes: draftNotes
       });
@@ -403,6 +407,7 @@
         `- 歌名：${opts.title || "(請根據影片補全正式歌名)"}`,
         `- 歌手：${opts.artist || "(請根據影片補全歌手)"}`,
         `- 參考 BPM：${bpm}（每拍約 ${Math.round(60000 / bpm)} ms）`,
+        `- 前奏結束／正式計分點 introEndMs：${introEndMs > 0 ? introEndMs + " ms（請保留或微調至最準確嘅正拍位）" : "0（請根據原曲前奏長度自動填入主歌／主旋律正式進入嘅毫秒數，例如 12000）"}`,
         `- 影片總長度：約 ${durationSec} 秒`,
         `- 目標難度：${diff}（${diffRule}）`,
         "",
@@ -411,7 +416,8 @@
         `2. **優化鍵位流動性**：重新編排每粒音符嘅 \`lane\`（0 至 ${laneCount - 1}），多用左右順階梯（如 0→1→2→3）同雙手交替手感，避免同一條軌連續出現超過 2 次。`,
         "3. **強化長按與起伏**：喺主歌保持輕鬆、副歌加密，並喺長音／空檔明顯位置加上長按藍條（`dur` 設為 600 至 1600 毫秒，且唔好同下一粒同軌音符重疊）。",
         "4. **按原曲調性優化 `midi` 音高**：每粒音符必須包含 `midi`（整數 55 至 84），請按呢首歌嘅原調（Key）及主旋律／和弦走向編排和諧嘅鋼琴音高，確保玩家撳鍵伴彈時同 YouTube 原曲完全啱音唔走調。",
-        "5. **完整輸出全曲**：必須覆蓋由頭到尾整首歌，唔好中途截斷；只輸出純 JSON（唔好加任何解釋文字），可直接被 `JSON.parse()` 解析。",
+        "5. **標記前奏練習結束點 `introEndMs`**：喺 JSON 頂層填入 `introEndMs`（毫秒整數，對應原曲前奏完、主歌或主旋律正式入拍嗰一下）；遊戲會喺 `t < introEndMs` 期間顯示 READY 熱身不計分，到點前自動跟拍子倒數 3、2、1、START！",
+        "6. **完整輸出全曲**：必須覆蓋由頭到尾整首歌，唔好中途截斷；只輸出純 JSON（唔好加任何解釋文字），可直接被 `JSON.parse()` 解析。",
         "",
         `【自動捉拍初稿 JSON（共 ${draftNotes.length} 粒音符，請在此基礎上精修）】`,
         draftPayload
@@ -426,6 +432,7 @@
       youtubeId: opts.youtubeId || "dQw4w9WgXcQ",
       bpm,
       offsetMs,
+      introEndMs: introEndMs || 10000,
       durationMs: durationSec * 1000,
       notes: [
         { t: 2000, lane: 0, dur: 0, midi: 60 },

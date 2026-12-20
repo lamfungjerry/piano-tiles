@@ -321,6 +321,14 @@
               <span>影片長度（秒，載入影片後自動更新）</span>
               <input id="inp-duration" class="input" type="number" min="10" max="900" value="180" />
             </label>
+            <label class="field" style="grid-column:1 / -1;">
+              <span>前奏結束／正式計分點（秒，0 = 無前奏；前奏期間 READY 熱身不計分）</span>
+              <div class="row">
+                <input id="inp-intro-sec" class="input" style="max-width:130px;text-align:center;" type="number" min="0" max="300" step="0.1" value="0" />
+                <button id="btn-set-intro-now" class="btn btn-amber" type="button">⏱ 設為目前播放秒數</button>
+                <button id="btn-clear-intro" class="btn" type="button">清除（0秒）</button>
+              </div>
+            </label>
           </div>
         </div>
 
@@ -366,11 +374,11 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="./config.js?v=4.2.1"></script>
-  <script src="./js/config-guard.js?v=4.2.1"></script>
-  <script src="./js/youtube-sync.js?v=4.2.1"></script>
-  <script src="./js/beat-detector.js?v=4.2.1"></script>
-  <script src="./js/charts.js?v=4.2.1"></script>
+  <script src="./config.js?v=4.3.0"></script>
+  <script src="./js/config-guard.js?v=4.3.0"></script>
+  <script src="./js/youtube-sync.js?v=4.3.0"></script>
+  <script src="./js/beat-detector.js?v=4.3.0"></script>
+  <script src="./js/charts.js?v=4.3.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -438,6 +446,7 @@
       const inpDiff = document.getElementById("inp-diff");
       const inpOffset = document.getElementById("inp-offset");
       const inpDuration = document.getElementById("inp-duration");
+      const inpIntroSec = document.getElementById("inp-intro-sec");
       const inpJson = document.getElementById("inp-json");
       const ytIdBadge = document.getElementById("yt-id-badge");
       const promptPreview = document.getElementById("prompt-preview");
@@ -495,6 +504,7 @@
           artist: inpArtist.value.trim(),
           bpm: Number(inpBpm.value) || 120,
           offsetMs: Number(inpOffset.value) || 0,
+          introEndMs: Math.max(0, Math.round((Number(inpIntroSec.value) || 0) * 1000)),
           durationSec: Number(inpDuration.value) || 180,
           difficulty: inpDiff.value,
           laneCount,
@@ -539,6 +549,7 @@
           difficulty: inpDiff.value,
           laneCount
         });
+        autoChart.introEndMs = Math.max(0, Math.round((Number(inpIntroSec.value) || 0) * 1000));
         lastAutoChart = autoChart;
         inpJson.value = JSON.stringify(autoChart, null, 2);
         validateJsonBox();
@@ -637,15 +648,22 @@
         if (editingSongId) song.id = editingSongId;
         if (inpUrl.value.trim()) song.youtubeUrl = inpUrl.value.trim();
         song.offsetMs = Number(inpOffset.value) || song.offsetMs;
+        const formIntroMs = Math.max(0, Math.round((Number(inpIntroSec.value) || 0) * 1000));
+        if (formIntroMs > 0) {
+          song.introEndMs = formIntroMs;
+        } else if (song.introEndMs > 0) {
+          inpIntroSec.value = (song.introEndMs / 1000).toFixed(1);
+        }
 
         validatedSong = song;
         btnSaveSong.disabled = false;
         const mins = Math.floor(res.stats.durationSec / 60);
         const secs = String(res.stats.durationSec % 60).padStart(2, "0");
+        const introStr = song.introEndMs > 0 ? `｜前奏熱身：${(song.introEndMs / 1000).toFixed(1)}s` : "";
         jsonStatus.className = "status-box ok";
         jsonStatus.textContent =
           `✅ 校驗通過！\n歌名：${song.title}${song.artist ? " — " + song.artist : ""}\n` +
-          `音符數：${res.stats.noteCount} 粒（含 ${res.stats.holdCount} 條長按）｜BPM：${song.bpm}｜偏移：${song.offsetMs}ms｜時長：${mins}:${secs}`;
+          `音符數：${res.stats.noteCount} 粒（含 ${res.stats.holdCount} 條長按）｜BPM：${song.bpm}｜偏移：${song.offsetMs}ms${introStr}｜時長：${mins}:${secs}`;
       }
 
       function resetEditor() {
@@ -664,6 +682,7 @@
         inpDiff.value = "Normal";
         inpOffset.value = "0";
         inpDuration.value = "180";
+        inpIntroSec.value = "0";
         inpJson.value = "";
         ytIdBadge.textContent = "未載入影片";
         ytIdBadge.className = "badge b-wait";
@@ -687,6 +706,7 @@
         inpDiff.value = song.difficulty || "Normal";
         inpOffset.value = String(song.offsetMs || 0);
         inpDuration.value = String(Math.ceil((song.durationMs || 180000) / 1000));
+        inpIntroSec.value = song.introEndMs > 0 ? (song.introEndMs / 1000).toFixed(1) : "0";
         inpJson.value = JSON.stringify(song, null, 2);
         loadYouTubePreview();
         validateJsonBox();
@@ -720,6 +740,7 @@
               <span>${s.difficulty || "Normal"}</span>
               <span>${s.bpm} BPM</span>
               <span>偏移 ${s.offsetMs || 0}ms</span>
+              ${s.introEndMs > 0 ? `<span>前奏 ${(s.introEndMs / 1000).toFixed(1)}s</span>` : ""}
               <span>${noteCount} 音符</span>
               <span>${m}:${sec}</span>
             </div>
@@ -795,9 +816,23 @@
           btnSaveSong.disabled = false;
         });
       };
+      document.getElementById("btn-set-intro-now").onclick = () => {
+        const curMs = adminYtClock ? adminYtClock.getSongTimeMs() : 0;
+        if (curMs > 0) {
+          inpIntroSec.value = (curMs / 1000).toFixed(1);
+          validateJsonBox();
+          refreshPromptPreview();
+        }
+      };
+      document.getElementById("btn-clear-intro").onclick = () => {
+        inpIntroSec.value = "0";
+        if (validatedSong) validatedSong.introEndMs = 0;
+        validateJsonBox();
+        refreshPromptPreview();
+      };
       document.getElementById("btn-reset-editor").onclick = resetEditor;
 
-      [inpUrl, inpTitle, inpArtist, inpBpm, inpDiff, inpOffset, inpDuration].forEach((el) => {
+      [inpUrl, inpTitle, inpArtist, inpBpm, inpDiff, inpOffset, inpDuration, inpIntroSec].forEach((el) => {
         el.addEventListener("input", () => {
           refreshPromptPreview();
           if (inpJson.value.trim()) validateJsonBox();

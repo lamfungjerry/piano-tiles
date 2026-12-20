@@ -38,6 +38,9 @@
     let running = false;
     let rafId = null;
     let lastCountdownStep = -1;
+    let lastIntroStep = -1;
+    let introEndMs = 0;
+    let introStepMs = 500;
     let players = {};
 
     function getCurrentSongMs() {
@@ -48,7 +51,7 @@
       return Boolean(externalClock && externalClock.isPausedOrBuffering && externalClock.isPausedOrBuffering());
     }
 
-    function createPlayerState(p, notes) {
+    function createPlayerState(p, notes, introLimitMs) {
       return {
         player: p,
         notes: notes.map((n) => ({
@@ -56,6 +59,7 @@
           lane: n.lane % laneCount,
           dur: n.dur,
           midi: n.midi,
+          isIntro: introLimitMs > 0 && n.t < introLimitMs,
           status: "pending"
         })),
         pressed: new Array(laneCount).fill(false),
@@ -141,6 +145,21 @@
         }
         if (!bestNote) return;
 
+        if (bestNote.isIntro) {
+          if (!externalClock) {
+            PianoAudio.playNote(bestNote.midi, bestNote.dur);
+          }
+          pushBurst(ps, lane, songMs);
+          if (bestNote.dur > 0) {
+            bestNote.status = "holding";
+            pushPopup(ps, "練習 · 按實", "#67e8f9", songMs);
+          } else {
+            bestNote.status = "hit";
+            pushPopup(ps, "PRACTICE", "#67e8f9", songMs);
+          }
+          return;
+        }
+
         const isPerfect = bestDiff <= perfectWinMs;
         ps.combo += 1;
         if (ps.combo > ps.maxCombo) ps.maxCombo = ps.combo;
@@ -170,6 +189,10 @@
         for (let i = 0; i < ps.notes.length; i++) {
           const n = ps.notes[i];
           if (n.status !== "holding" || n.lane !== lane) continue;
+          if (n.isIntro) {
+            n.status = "hit";
+            continue;
+          }
           const tailMs = n.t + n.dur;
           if (compMs >= tailMs - holdGraceMs) {
             n.status = "hit";
@@ -191,14 +214,25 @@
     function updateState(songMs, paused) {
       if (!paused) {
         if (!externalClock) {
-          if (songMs < 0) {
-            const remainSec = Math.ceil(-songMs / 800);
-            if (remainSec !== lastCountdownStep && remainSec >= 1 && remainSec <= 3) {
-              lastCountdownStep = remainSec;
+          if (introEndMs <= 0) {
+            if (songMs < 0) {
+              const remainSec = Math.ceil(-songMs / 800);
+              if (remainSec !== lastCountdownStep && remainSec >= 1 && remainSec <= 3) {
+                lastCountdownStep = remainSec;
+                PianoAudio.playCountdown(false);
+              }
+            } else if (lastCountdownStep !== 0) {
+              lastCountdownStep = 0;
+              PianoAudio.playCountdown(true);
+            }
+          } else if (songMs >= introEndMs - introStepMs * 3 && songMs < introEndMs) {
+            const step = Math.min(3, Math.max(1, Math.ceil((introEndMs - songMs) / introStepMs)));
+            if (step !== lastIntroStep) {
+              lastIntroStep = step;
               PianoAudio.playCountdown(false);
             }
-          } else if (lastCountdownStep !== 0) {
-            lastCountdownStep = 0;
+          } else if (songMs >= introEndMs && lastIntroStep !== 0) {
+            lastIntroStep = 0;
             PianoAudio.playCountdown(true);
           }
         }
@@ -213,16 +247,23 @@
             const n = ps.notes[i];
             if (n.status === "pending" && compMs > n.t + greatWinMs) {
               n.status = "missed";
-              ps.miss += 1;
-              ps.combo = 0;
-              ps.missFlashAt = songMs;
-              if (!externalClock) PianoAudio.playMiss();
-              pushPopup(ps, "MISS", "#f87171", songMs);
+              if (!n.isIntro) {
+                ps.miss += 1;
+                ps.combo = 0;
+                ps.missFlashAt = songMs;
+                if (!externalClock) PianoAudio.playMiss();
+                pushPopup(ps, "MISS", "#f87171", songMs);
+              }
             } else if (n.status === "holding" && compMs >= n.t + n.dur) {
               n.status = "hit";
-              ps.score += scoreHoldComplete;
-              pushBurst(ps, n.lane, songMs);
-              pushPopup(ps, `HOLD +${scoreHoldComplete}`, "#facc15", songMs);
+              if (n.isIntro) {
+                pushBurst(ps, n.lane, songMs);
+                pushPopup(ps, "PRACTICE", "#67e8f9", songMs);
+              } else {
+                ps.score += scoreHoldComplete;
+                pushBurst(ps, n.lane, songMs);
+                pushPopup(ps, `HOLD +${scoreHoldComplete}`, "#facc15", songMs);
+              }
             }
           }
 
@@ -360,9 +401,137 @@
         ctx.fillText(String(i + 1), lx + laneW / 2, hitY + (stageH - hitY) * 0.58);
       }
 
+      // Warmup backdrop watermark (READY / 3-2-1 / START!) drawn behind tiles for readability
+      const inWarmup = introEndMs > 0 && songMs < introEndMs;
+      const inStartFlash = introEndMs > 0 && songMs >= introEndMs && songMs < introEndMs + 820;
+      if (inWarmup) {
+        const rem = introEndMs - songMs;
+        const countWindow = introStepMs * 3;
+        const cx = x0 + stageW / 2;
+        const cy = stageH * 0.37;
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        if (rem > countWindow) {
+          const pulse = 0.5 + 0.5 * Math.sin(songMs / 260);
+          const scale = 0.97 + pulse * 0.06;
+          const titleSize = Math.round(Math.min(76, stageW * 0.19));
+          ctx.translate(cx, cy);
+          ctx.scale(scale, scale);
+          const grad = ctx.createLinearGradient(-stageW * 0.3, -24, stageW * 0.3, 24);
+          grad.addColorStop(0, pulse > 0.5 ? "#38bdf8" : "#facc15");
+          grad.addColorStop(0.5, "#ffffff");
+          grad.addColorStop(1, pulse > 0.5 ? "#facc15" : "#38bdf8");
+          ctx.globalAlpha = 0.34 + pulse * 0.18;
+          ctx.shadowColor = pulse > 0.5 ? "rgba(56,189,248,0.85)" : "rgba(250,204,21,0.85)";
+          ctx.shadowBlur = 24;
+          ctx.font = `900 ${titleSize}px system-ui, sans-serif`;
+          ctx.fillStyle = grad;
+          ctx.fillText("READY", 0, 0);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "rgba(255,255,255,0.55)";
+          ctx.strokeText("READY", 0, 0);
+          ctx.shadowBlur = 0;
+
+          // Sleek warmup subtitle pill
+          ctx.globalAlpha = 0.78;
+          const pillW = Math.min(stageW - 36, 224);
+          ctx.fillStyle = "rgba(15,23,42,0.78)";
+          drawRoundRect(-pillW / 2, titleSize * 0.56, pillW, 30, 15);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(56,189,248,0.65)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#bae6fd";
+          ctx.font = "800 13px system-ui, sans-serif";
+          ctx.fillText("前奏練習 · 暫不計分", 0, titleSize * 0.56 + 15);
+        } else {
+          const stepNum = Math.min(3, Math.max(1, Math.ceil(rem / introStepMs)));
+          const stepRem = rem - (stepNum - 1) * introStepMs;
+          const beatProg = Math.max(0, Math.min(1, 1 - stepRem / introStepMs));
+          const popScale = 1.38 - 0.38 * Math.pow(beatProg, 0.45);
+          const numColors = { 3: "#38bdf8", 2: "#facc15", 1: "#f472b6" };
+          const c = numColors[stepNum] || "#facc15";
+
+          // Expanding neon ring
+          ctx.globalAlpha = (1 - beatProg) * 0.55;
+          ctx.strokeStyle = c;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 44 + beatProg * 68, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.translate(cx, cy);
+          ctx.scale(popScale, popScale);
+          ctx.globalAlpha = 0.88;
+          ctx.shadowColor = c;
+          ctx.shadowBlur = 28;
+          ctx.fillStyle = c;
+          ctx.font = `900 ${Math.round(Math.min(118, stageW * 0.28))}px system-ui, sans-serif`;
+          ctx.fillText(String(stepNum), 0, 0);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#ffffff";
+          ctx.strokeText(String(stepNum), 0, 0);
+        }
+        ctx.restore();
+      } else if (inStartFlash) {
+        const p = (songMs - introEndMs) / 820;
+        const fade = p < 0.25 ? p / 0.25 : Math.max(0, 1 - (p - 0.25) / 0.75);
+        const scale = 0.84 + Math.min(1, p * 2.2) * 0.28;
+        const cx = x0 + stageW / 2;
+        const cy = stageH * 0.37;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.globalAlpha = fade * 0.95;
+        const grad = ctx.createLinearGradient(-stageW * 0.35, -30, stageW * 0.35, 30);
+        grad.addColorStop(0, "#fef08a");
+        grad.addColorStop(0.5, "#facc15");
+        grad.addColorStop(1, "#38bdf8");
+        ctx.shadowColor = "rgba(250,204,21,0.95)";
+        ctx.shadowBlur = 32;
+        ctx.fillStyle = grad;
+        const startSize = Math.round(Math.min(86, stageW * 0.21));
+        ctx.font = `900 ${startSize}px system-ui, sans-serif`;
+        ctx.fillText("START!", 0, 0);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffffff";
+        ctx.strokeText("START!", 0, 0);
+        ctx.restore();
+      }
+
+      // Falling golden START divider line
+      if (introEndMs > 0) {
+        const startLineY = hitY - (introEndMs - songMs) * pxPerMs;
+        if (startLineY >= -24 && startLineY <= stageH + 24) {
+          ctx.save();
+          const bandGrad = ctx.createLinearGradient(x0, startLineY, x0 + stageW, startLineY);
+          bandGrad.addColorStop(0, "rgba(250,204,21,0.15)");
+          bandGrad.addColorStop(0.5, "rgba(250,204,21,0.95)");
+          bandGrad.addColorStop(1, "rgba(250,204,21,0.15)");
+          ctx.fillStyle = bandGrad;
+          ctx.fillRect(x0, startLineY - 3, stageW, 6);
+
+          const tagW = Math.min(stageW - 24, 172);
+          const tx = x0 + (stageW - tagW) / 2;
+          ctx.fillStyle = "#facc15";
+          drawRoundRect(tx, startLineY - 13, tagW, 24, 12);
+          ctx.fill();
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "900 12px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("★ 正式開始 START ★", x0 + stageW / 2, startLineY - 1);
+          ctx.restore();
+        }
+      }
+
       // Hit judgment line (glowing bar)
-      ctx.fillStyle = isFever ? "#facc15" : "#e2e8f0";
-      ctx.fillRect(x0, hitY - 3, stageW, 6);
+      ctx.fillStyle = inStartFlash ? "#fef08a" : (isFever ? "#facc15" : (inWarmup ? "#38bdf8" : "#e2e8f0"));
+      ctx.fillRect(x0, hitY - 3, stageW, inStartFlash ? 8 : 6);
 
       // Notes (adjustable chunky short tiles & glowing long-press hold tiles)
       for (let i = 0; i < ps.notes.length; i++) {
@@ -378,41 +547,52 @@
         const col = LANE_COLORS[n.lane % LANE_COLORS.length];
         const pad = 5;
         const tileW = laneW - pad * 2;
+        const isPractice = Boolean(n.isIntro);
 
         if (n.dur > 0) {
           const clampedHead = n.status === "holding" ? Math.min(headY, hitY) : headY;
           const bodyTop = Math.max(-20, tailY);
           const bodyH = Math.max(shortH * 0.6, clampedHead - bodyTop);
 
-          ctx.globalAlpha = n.status === "missed" ? 0.3 : 0.94;
-          ctx.fillStyle = n.status === "holding" ? col.light : col.main;
+          ctx.globalAlpha = n.status === "missed" ? 0.22 : (isPractice ? 0.56 : 0.94);
+          ctx.fillStyle = isPractice ? "#38bdf8" : (n.status === "holding" ? col.light : col.main);
           drawRoundRect(lx + pad + 3, bodyTop, tileW - 6, bodyH, 12);
           ctx.fill();
 
           // Bright glossy head cap
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = isPractice ? "#e0f2fe" : "#ffffff";
           drawRoundRect(lx + pad, clampedHead - 22, tileW, 24, 10);
           ctx.fill();
 
           ctx.fillStyle = "#0f172a";
           ctx.font = "800 11px system-ui, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("HOLD", lx + laneW / 2, clampedHead - 6);
+          ctx.fillText(isPractice ? "練習" : "HOLD", lx + laneW / 2, clampedHead - 6);
           ctx.globalAlpha = 1;
         } else {
-          ctx.globalAlpha = n.status === "missed" ? 0.28 : 1;
-          ctx.fillStyle = col.main;
+          ctx.globalAlpha = n.status === "missed" ? 0.2 : (isPractice ? 0.54 : 1);
+          ctx.fillStyle = isPractice ? "#0ea5e9" : col.main;
           drawRoundRect(lx + pad, headY - shortH, tileW, shortH, 12);
           ctx.fill();
 
-          // Top & bottom glossy highlights so it looks like an arcade piano tile
-          ctx.fillStyle = "rgba(255,255,255,0.42)";
-          drawRoundRect(lx + pad + 6, headY - shortH + 8, tileW - 12, Math.max(10, shortH * 0.16), 5);
-          ctx.fill();
+          if (isPractice) {
+            ctx.save();
+            ctx.setLineDash([6, 4]);
+            ctx.strokeStyle = "rgba(224,242,254,0.85)";
+            ctx.lineWidth = 2;
+            drawRoundRect(lx + pad + 1, headY - shortH + 1, tileW - 2, shortH - 2, 11);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            // Top & bottom glossy highlights so it looks like an arcade piano tile
+            ctx.fillStyle = "rgba(255,255,255,0.42)";
+            drawRoundRect(lx + pad + 6, headY - shortH + 8, tileW - 12, Math.max(10, shortH * 0.16), 5);
+            ctx.fill();
 
-          ctx.fillStyle = "rgba(255,255,255,0.85)";
-          drawRoundRect(lx + pad + 4, headY - 12, tileW - 8, 8, 4);
-          ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.85)";
+            drawRoundRect(lx + pad + 4, headY - 12, tileW - 8, 8, 4);
+            ctx.fill();
+          }
           ctx.globalAlpha = 1;
         }
       }
@@ -458,7 +638,8 @@
       ctx.textAlign = "left";
       ctx.fillStyle = "#f8fafc";
       ctx.font = "800 18px system-ui, sans-serif";
-      ctx.fillText(`${ps.player}P${isLeader ? " 👑" : ""}${isFever ? " 🔥" : ""}`, x0 + 14, 24);
+      const statusSuffix = inWarmup ? " · 熱身中" : `${isLeader ? " 👑" : ""}${isFever ? " 🔥" : ""}`;
+      ctx.fillText(`${ps.player}P${statusSuffix}`, x0 + 14, 24);
 
       const lat = getLatencyMs ? getLatencyMs(ps.player) : 0;
       ctx.fillStyle = "#94a3b8";
@@ -531,7 +712,7 @@
       if (paused && externalClock) {
         ctx.fillStyle = "rgba(2,6,23,0.42)";
         ctx.fillRect(0, 0, w, h);
-      } else if (!externalClock && songMs < 0) {
+      } else if (!externalClock && introEndMs <= 0 && songMs < 0) {
         const num = Math.max(1, Math.ceil(-songMs / 800));
         ctx.fillStyle = "rgba(2,6,23,0.45)";
         ctx.fillRect(0, 0, w, h);
@@ -575,18 +756,23 @@
       lastBroadcastPerfMs = 0;
       lastBroadcastPaused = null;
       lastCountdownStep = -1;
+      lastIntroStep = -1;
+      introEndMs = Math.max(0, Math.round(Number(song.introEndMs || 0)));
+      const songBpm = Number(song.bpm) || 120;
+      const rawBeatMs = 60000 / songBpm;
+      introStepMs = songBpm > 165 ? rawBeatMs * 2 : rawBeatMs;
 
       players = {
-        1: createPlayerState(1, song.notes)
+        1: createPlayerState(1, song.notes, introEndMs)
       };
       if (mode === "2p") {
-        players[2] = createPlayerState(2, song.notes);
+        players[2] = createPlayerState(2, song.notes, introEndMs);
       }
 
       resizeCanvas();
       if (!externalClock) {
         PianoAudio.unlock();
-        PianoAudio.startSongClock(countdownMs);
+        PianoAudio.startSongClock(introEndMs > 0 ? 400 : countdownMs);
         PianoAudio.startBackingTrack(song);
       }
       running = true;
