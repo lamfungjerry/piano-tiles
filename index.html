@@ -226,6 +226,7 @@
             <div>單程延遲：<span id="p1-lat" class="latency-num">-- ms</span></div>
             <div>連線類型：<strong id="p1-type">-</strong></div>
             <div>收到按鍵次數：<strong id="p1-count">0</strong></div>
+            <div id="p1-debug" style="font-size:11px;color:#94a3b8;">ICE: idle</div>
             <button id="p1-probe" class="btn-sm" type="button">重新測速</button>
           </div>
         </div>
@@ -243,6 +244,7 @@
             <div>單程延遲：<span id="p2-lat" class="latency-num">-- ms</span></div>
             <div>連線類型：<strong id="p2-type">-</strong></div>
             <div>收到按鍵次數：<strong id="p2-count">0</strong></div>
+            <div id="p2-debug" style="font-size:11px;color:#94a3b8;">ICE: idle</div>
             <button id="p2-probe" class="btn-sm" type="button">重新測速</button>
           </div>
         </div>
@@ -259,6 +261,7 @@
       <span id="ctrl-status" class="badge b-conn">連線中</span>
       <button id="btn-reconnect" class="btn-sm" type="button">重連</button>
     </div>
+    <div id="ctrl-debug" style="padding:4px 16px;font-size:11px;color:#94a3b8;background:#0f172a;border-bottom:1px solid #1e293b;">ICE: idle</div>
     <div id="ctrl-banner" class="ctrl-banner"></div>
     <div id="ctrl-keys" class="ctrl-keys"></div>
   </div>
@@ -371,6 +374,9 @@
             document.getElementById(`p${p}-lat`).textContent = `${oneWayMs} ms`;
             document.getElementById(`p${p}-type`).textContent = connType;
           },
+          onDebug(p, text) {
+            document.getElementById(`p${p}-debug`).textContent = text;
+          },
           onKey(p, lane, state) {
             const lamp = lampEls[p][lane];
             if (!lamp) return;
@@ -417,6 +423,9 @@
         },
         onLatency(oneWayMs, connType) {
           latEl.textContent = `${oneWayMs} ms (${connType})`;
+        },
+        onDebug(text) {
+          document.getElementById("ctrl-debug").textContent = text;
         }
       });
 
