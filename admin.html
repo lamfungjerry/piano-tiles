@@ -170,20 +170,14 @@
       color: #64748b;
       font-size: 13px;
     }
-    .tap-btn {
-      flex: 1;
-      padding: 12px 16px;
-      border: 2px solid #38bdf8;
+    .capture-box {
+      background: #1e293b;
+      border: 1px solid #334155;
       border-radius: 10px;
-      background: #0c4a6e;
-      color: #f8fafc;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .tap-btn:active {
-      transform: scale(0.98);
-      background: #0284c7;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     .status-box {
       padding: 10px 12px;
@@ -266,7 +260,7 @@
         <!-- Step 1 -->
         <div class="step-box">
           <div class="step-title">
-            <span>Step 1：貼上 YouTube 連結 ＋ 試播測拍</span>
+            <span>Step 1：貼上 YouTube 連結 ＋ 全曲自動捉拍生譜</span>
             <span id="yt-id-badge" class="badge b-wait">未載入影片</span>
           </div>
           <div class="row">
@@ -274,41 +268,25 @@
             <button id="btn-load-yt" class="btn btn-primary" type="button">載入影片</button>
           </div>
           <div class="yt-preview-box">
-            <div id="admin-yt-player" style="width:100%;height:100%;">貼上連結並按「載入影片」即可試播測拍</div>
+            <div id="admin-yt-player" style="width:100%;height:100%;">貼上連結並按「載入影片」即可預覽並自動捉拍生譜</div>
           </div>
-          <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+
+          <div class="capture-box">
             <div class="row" style="justify-content:space-between;">
-              <strong style="font-size:13px;color:#facc15;">🎧 自動聽歌偵測（唔使手動撳拍）</strong>
+              <strong style="font-size:13px;color:#facc15;">🎧 分頁音訊全曲自動捉拍（1.0x 原速最準）</strong>
               <span id="detect-badge" class="badge b-wait">待命</span>
             </div>
             <div class="row">
-              <select id="sel-audio-src" class="select" style="flex:1;min-width:170px;">
-                <option value="tab">🖥️ 分頁音訊（零雜音最準，Chrome/Edge）</option>
-                <option value="mic">🎤 麥克風收音（後備模式）</option>
-              </select>
-              <select id="sel-capture-rate" class="select" style="width:155px;">
-                <option value="1">1.0x 原速（最準）</option>
-                <option value="1.5">1.5x 稍快</option>
-              </select>
-            </div>
-            <div class="row">
-              <button id="btn-mode-a" class="btn btn-primary" type="button">🎯 玩法 A：15 秒自動測 BPM</button>
-              <button id="btn-mode-b" class="btn btn-green" type="button">🎼 玩法 B：全曲自動捉拍生譜</button>
-              <button id="btn-stop-capture" class="btn btn-danger" type="button" disabled>⏹ 停止並生成</button>
+              <button id="btn-auto-capture" class="btn btn-green" type="button" style="flex:1;justify-content:center;padding:10px 14px;">🎼 開始全曲自動捉拍生譜（分頁音訊）</button>
+              <button id="btn-stop-capture" class="btn btn-danger" type="button" disabled>⏹ 停止並生成譜面</button>
             </div>
             <div style="height:6px;background:#0f172a;border-radius:999px;overflow:hidden;">
               <div id="audio-level-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#facc15,#ec4899);transition:width 0.08s;"></div>
             </div>
-            <div id="detect-info" style="font-size:12px;color:#cbd5e1;">建議先按「載入影片」，再選玩法 A（測 BPM）或玩法 B（全曲自動生譜）。選「分頁音訊」時請記得勾選「分享分頁音訊」。</div>
-          </div>
-          <details>
-            <summary style="cursor:pointer;font-size:12px;color:#94a3b8;">備用：手動跟拍測 BPM（按空格鍵）</summary>
-            <div class="row" style="margin-top:8px;">
-              <button id="btn-tap-bpm" class="tap-btn" type="button">🥁 跟住首歌按拍（按此或空白鍵，撳 4–8 下自動計 BPM）</button>
-              <button id="btn-tap-reset" class="btn" type="button">重置</button>
+            <div id="detect-info" style="font-size:12px;color:#cbd5e1;line-height:1.5;">
+              請先按「載入影片」，再按「開始全曲自動捉拍生譜」。Chrome 彈窗會直接停喺「此分頁」，確認開啟「同時分享分頁音訊」後就會全自動播完並生成 Step 3 譜面（建議用桌面版 Chrome／Edge）。
             </div>
-            <div id="tap-info" style="margin-top:6px;font-size:12px;color:#94a3b8;">未測拍：播放影片後跟住鼓點連撳 4–8 下即可自動估算 BPM 同第一拍偏移。</div>
-          </details>
+          </div>
 
           <div class="field-grid">
             <label class="field">
@@ -320,7 +298,7 @@
               <input id="inp-artist" class="input" type="text" placeholder="例如：LiSA" />
             </label>
             <label class="field">
-              <span>參考 BPM</span>
+              <span>參考 BPM（自動填入）</span>
               <input id="inp-bpm" class="input" type="number" min="40" max="260" value="120" />
             </label>
             <label class="field">
@@ -349,10 +327,10 @@
         <!-- Step 2 -->
         <div class="step-box">
           <div class="step-title">
-            <span>Step 2：複製 Prompt 交俾 Gemini 生成樂譜 JSON</span>
+            <span>Step 2（可選精修）：複製連真實拍點 Prompt 交俾 Gemini</span>
           </div>
           <div class="row">
-            <button id="btn-copy-prompt" class="btn btn-amber" type="button">📋 一鍵複製 Gemini Prompt（含標準範例）</button>
+            <button id="btn-copy-prompt" class="btn btn-amber" type="button">📋 一鍵複製 Gemini Prompt（已內嵌捉拍時間戳）</button>
             <span id="copy-prompt-msg" style="font-size:12px;color:#4ade80;"></span>
           </div>
           <details>
@@ -364,10 +342,10 @@
         <!-- Step 3 -->
         <div class="step-box">
           <div class="step-title">
-            <span>Step 3：貼上 Gemini 結果 JSON → 驗證 → 上架</span>
+            <span>Step 3：譜面 JSON 驗證 → 上架至 Firebase</span>
           </div>
-          <textarea id="inp-json" class="textarea" placeholder="直接貼上 Gemini 回傳嘅 JSON（支援自動去除 ```json 標記）..."></textarea>
-          <div id="json-status" class="status-box">等待貼上 JSON 譜面...</div>
+          <textarea id="inp-json" class="textarea" placeholder="全曲自動捉拍完成後會自動填入譜面 JSON；你亦可以直接貼上 Gemini 精修後嘅 JSON..."></textarea>
+          <div id="json-status" class="status-box">等待自動生成或貼上 JSON 譜面...</div>
           <div class="row" style="justify-content:flex-end;">
             <button id="btn-save-song" class="btn btn-green" type="button" disabled>💾 儲存並上架至 Firebase</button>
           </div>
@@ -388,11 +366,11 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="./config.js?v=4.1.0"></script>
-  <script src="./js/config-guard.js?v=4.1.0"></script>
-  <script src="./js/youtube-sync.js?v=4.1.0"></script>
-  <script src="./js/beat-detector.js?v=4.1.0"></script>
-  <script src="./js/charts.js?v=4.1.0"></script>
+  <script src="./config.js?v=4.1.1"></script>
+  <script src="./js/config-guard.js?v=4.1.1"></script>
+  <script src="./js/youtube-sync.js?v=4.1.1"></script>
+  <script src="./js/beat-detector.js?v=4.1.1"></script>
+  <script src="./js/charts.js?v=4.1.1"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -433,8 +411,7 @@
         "BEAT_DETECTOR.FLUX_THRESHOLD_K",
         "BEAT_DETECTOR.MIN_ONSET_GAP_MS",
         "BEAT_DETECTOR.BPM_MIN",
-        "BEAT_DETECTOR.BPM_MAX",
-        "BEAT_DETECTOR.MODE_A_MIN_ONSETS"
+        "BEAT_DETECTOR.BPM_MAX"
       ];
       ConfigGuard.validateConfig(REQUIRED_KEYS);
 
@@ -463,7 +440,6 @@
       const inpDuration = document.getElementById("inp-duration");
       const inpJson = document.getElementById("inp-json");
       const ytIdBadge = document.getElementById("yt-id-badge");
-      const tapInfo = document.getElementById("tap-info");
       const promptPreview = document.getElementById("prompt-preview");
       const copyPromptMsg = document.getElementById("copy-prompt-msg");
       const jsonStatus = document.getElementById("json-status");
@@ -472,10 +448,7 @@
       const songListEl = document.getElementById("song-list");
       const songCountEl = document.getElementById("song-count");
 
-      const selAudioSrc = document.getElementById("sel-audio-src");
-      const selCaptureRate = document.getElementById("sel-capture-rate");
-      const btnModeA = document.getElementById("btn-mode-a");
-      const btnModeB = document.getElementById("btn-mode-b");
+      const btnAutoCapture = document.getElementById("btn-auto-capture");
       const btnStopCapture = document.getElementById("btn-stop-capture");
       const detectBadge = document.getElementById("detect-badge");
       const detectInfo = document.getElementById("detect-info");
@@ -484,11 +457,8 @@
       let editingSongId = null;
       let validatedSong = null;
       let adminYtClock = null;
-      let liveCapture = null;
-      let activeCaptureMode = "A";
+      let tabCapture = null;
       let lastCapturedOnsets = [];
-      let tapTimes = [];
-      let tapVideoSec = [];
       let currentSongsMap = {};
 
       function refreshPromptPreview() {
@@ -510,49 +480,46 @@
       }
 
       function finalizeCapturedOnsets(reasonText) {
-        const onsets = liveCapture ? liveCapture.getOnsets() : [];
-        btnModeA.disabled = false;
-        btnModeB.disabled = false;
+        const onsets = tabCapture ? tabCapture.getOnsets() : [];
+        btnAutoCapture.disabled = false;
         btnStopCapture.disabled = true;
         audioLevelBar.style.width = "0%";
         detectBadge.textContent = "已完成";
         detectBadge.className = "badge b-ok";
 
         if (onsets.length < 4) {
-          detectInfo.textContent = (reasonText ? reasonText + "｜" : "") + "偵測到的鼓點少於 4 個，請確認影片有播放聲並重試。";
+          detectBadge.textContent = "未偵測到足夠鼓點";
+          detectBadge.className = "badge b-err";
+          detectInfo.textContent = (reasonText ? reasonText + "｜" : "") + "偵測到的鼓點少於 4 個，請確認影片有播放聲並已開啟「同時分享分頁音訊」。";
           return;
         }
         lastCapturedOnsets = onsets;
         const est = PianoBeatDetector.estimateBpmFromOnsets(onsets);
         if (est.bpm > 0) {
           inpBpm.value = String(est.bpm);
-          inpOffset.value = String(est.offsetMs);
+          inpOffset.value = "0";
         }
 
-        if (activeCaptureMode === "B") {
-          const ytId = PianoYouTube.extractYouTubeId(inpUrl.value) || "";
-          const autoChart = PianoBeatDetector.buildAutoChartFromOnsets({
-            onsets,
-            youtubeUrl: inpUrl.value.trim(),
-            youtubeId: ytId,
-            title: inpTitle.value.trim() || "YouTube 自動生譜歌曲",
-            artist: inpArtist.value.trim(),
-            bpm: est.bpm || Number(inpBpm.value) || 120,
-            offsetMs: 0,
-            durationMs: (Number(inpDuration.value) || 180) * 1000,
-            difficulty: inpDiff.value,
-            laneCount
-          });
-          inpJson.value = JSON.stringify(autoChart, null, 2);
-          validateJsonBox();
-          detectInfo.textContent = `🎉 玩法 B 完成！捉到 ${onsets.length} 個真實鼓點（BPM ${est.bpm}），已自動生成 ${autoChart.notes.length} 粒音符填入 Step 3！可直接上架，或按 Step 2 複製連拍點 Prompt 俾 Gemini 精修。`;
-        } else {
-          detectInfo.textContent = `✅ 玩法 A 完成！捉到 ${onsets.length} 個鼓點 → 估算 BPM = ${est.bpm}（信心度 ${est.confidence}%），已自動填入上方欄位！`;
-        }
+        const ytId = PianoYouTube.extractYouTubeId(inpUrl.value) || "";
+        const autoChart = PianoBeatDetector.buildAutoChartFromOnsets({
+          onsets,
+          youtubeUrl: inpUrl.value.trim(),
+          youtubeId: ytId,
+          title: inpTitle.value.trim() || "YouTube 自動生譜歌曲",
+          artist: inpArtist.value.trim(),
+          bpm: est.bpm || Number(inpBpm.value) || 120,
+          offsetMs: 0,
+          durationMs: (Number(inpDuration.value) || 180) * 1000,
+          difficulty: inpDiff.value,
+          laneCount
+        });
+        inpJson.value = JSON.stringify(autoChart, null, 2);
+        validateJsonBox();
+        detectInfo.textContent = `🎉 全曲自動捉拍完成！捉到 ${onsets.length} 個真實鼓點（估算 BPM ${est.bpm}），已自動生成 ${autoChart.notes.length} 粒音符填入 Step 3！可直接按「儲存並上架」，或用 Step 2 複製連拍點 Prompt 俾 Gemini 精修。`;
         refreshPromptPreview();
       }
 
-      function startAudioDetect(captureMode) {
+      function startAutoCapture() {
         const ytId = PianoYouTube.extractYouTubeId(inpUrl.value);
         if (!ytId) {
           detectBadge.textContent = "未貼連結";
@@ -560,24 +527,22 @@
           detectInfo.textContent = "請先貼上 YouTube 連結並按「載入影片」";
           return;
         }
-        activeCaptureMode = captureMode;
         lastCapturedOnsets = [];
-        const rate = Number(selCaptureRate.value) || 1.0;
         if (!adminYtClock) loadYouTubePreview();
-        adminYtClock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: rate });
+        adminYtClock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: 1.0 });
 
-        if (!liveCapture) {
-          liveCapture = PianoBeatDetector.createLiveAudioCapture({
+        if (!tabCapture) {
+          tabCapture = PianoBeatDetector.createTabAudioCapture({
             getSongTimeMs: () => (adminYtClock ? adminYtClock.getSongTimeMs() : 0),
             isSongPlaying: () => (adminYtClock ? adminYtClock.isPlaying() : true),
             onProgress(info) {
               audioLevelBar.style.width = `${info.level}%`;
               const bpmStr = info.est && info.est.bpm > 0 ? `｜即時估算 ${info.est.bpm} BPM` : "";
-              detectInfo.textContent = `${info.mode === "A" ? "玩法 A 測拍中" : "玩法 B 全曲捉拍中"}：已偵測 ${info.count} 個鼓點（${Math.round(info.latestSongMs / 1000)} 秒）${bpmStr}`;
+              detectInfo.textContent = `全曲自動捉拍中（1.0x 原速）：已偵測 ${info.count} 個鼓點（${Math.round(info.latestSongMs / 1000)} 秒）${bpmStr}`;
             },
             onStatus(st, msg) {
               if (st === "capturing") {
-                detectBadge.textContent = captureMode === "A" ? "測拍中" : "捉拍中";
+                detectBadge.textContent = "捉拍中";
                 detectBadge.className = "badge b-conn";
                 detectInfo.textContent = msg;
               } else if (st === "stopped") {
@@ -587,12 +552,10 @@
           });
         }
 
-        btnModeA.disabled = true;
-        btnModeB.disabled = true;
+        btnAutoCapture.disabled = true;
         btnStopCapture.disabled = false;
-        liveCapture.startCapture(selAudioSrc.value, captureMode).catch((err) => {
-          btnModeA.disabled = false;
-          btnModeB.disabled = false;
+        tabCapture.startCapture().catch((err) => {
+          btnAutoCapture.disabled = false;
           btnStopCapture.disabled = true;
           detectBadge.textContent = "授權失敗";
           detectBadge.className = "badge b-err";
@@ -620,8 +583,8 @@
                   inpDuration.value = String(dur);
                   refreshPromptPreview();
                 }
-              } else if (st === "ended" && liveCapture && liveCapture.isActive()) {
-                liveCapture.stopCapture("影片播放完畢，自動完成捉拍");
+              } else if (st === "ended" && tabCapture && tabCapture.isActive()) {
+                tabCapture.stopCapture("影片播放完畢，自動完成捉拍");
               }
             },
             onError(msg) {
@@ -631,39 +594,7 @@
             }
           });
         }
-        adminYtClock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: Number(selCaptureRate.value) || 1.0 });
-        refreshPromptPreview();
-      }
-
-      function recordTap() {
-        const now = performance.now();
-        if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2500) {
-          tapTimes = [];
-          tapVideoSec = [];
-        }
-        tapTimes.push(now);
-        const vidSec = adminYtClock ? adminYtClock.getCurrentRawSec() : 0;
-        tapVideoSec.push(vidSec);
-
-        if (tapTimes.length < 4) {
-          tapInfo.textContent = `已按 ${tapTimes.length} 下，請繼續跟住節拍按多 ${4 - tapTimes.length} 下...`;
-          return;
-        }
-        const diffs = [];
-        for (let i = 1; i < tapTimes.length; i++) {
-          diffs.push(tapTimes[i] - tapTimes[i - 1]);
-        }
-        const avgMs = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-        const estBpm = Math.max(40, Math.min(260, Math.round(60000 / avgMs)));
-        inpBpm.value = String(estBpm);
-
-        if (tapVideoSec[0] > 0) {
-          const beatMs = 60000 / estBpm;
-          const firstMs = Math.round(tapVideoSec[0] * 1000);
-          const phaseMs = Math.round(firstMs % beatMs);
-          inpOffset.value = String(phaseMs);
-        }
-        tapInfo.textContent = `已按 ${tapTimes.length} 下 → 估算 BPM = ${estBpm}（每拍 ${Math.round(avgMs)}ms）`;
+        adminYtClock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: 1.0 });
         refreshPromptPreview();
       }
 
@@ -673,7 +604,7 @@
           validatedSong = null;
           btnSaveSong.disabled = true;
           jsonStatus.className = "status-box";
-          jsonStatus.textContent = "等待貼上 JSON 譜面...";
+          jsonStatus.textContent = "等待自動生成或貼上 JSON 譜面...";
           return;
         }
         const res = PianoCharts.validateChartJson(raw, laneCount);
@@ -684,7 +615,6 @@
           jsonStatus.textContent = "❌ 校驗失敗：\n- " + res.errors.join("\n- ");
           return;
         }
-        // Apply admin editor overrides if user tweaked offset or URL
         const song = res.song;
         if (editingSongId) song.id = editingSongId;
         if (inpUrl.value.trim()) song.youtubeUrl = inpUrl.value.trim();
@@ -701,8 +631,12 @@
       }
 
       function resetEditor() {
+        if (tabCapture && tabCapture.isActive()) {
+          tabCapture.stopCapture();
+        }
         editingSongId = null;
         validatedSong = null;
+        lastCapturedOnsets = [];
         editorModeTitle.textContent = "新增 YouTube 歌曲";
         inpUrl.value = "";
         inpTitle.value = "";
@@ -714,9 +648,12 @@
         inpJson.value = "";
         ytIdBadge.textContent = "未載入影片";
         ytIdBadge.className = "badge b-wait";
-        tapTimes = [];
-        tapVideoSec = [];
-        tapInfo.textContent = "未測拍：播放影片後跟住鼓點連撳 4–8 下即可自動估算 BPM 同第一拍偏移。";
+        detectBadge.textContent = "待命";
+        detectBadge.className = "badge b-wait";
+        audioLevelBar.style.width = "0%";
+        btnAutoCapture.disabled = false;
+        btnStopCapture.disabled = true;
+        detectInfo.textContent = "請先按「載入影片」，再按「開始全曲自動捉拍生譜」。Chrome 彈窗會直接停喺「此分頁」，確認開啟「同時分享分頁音訊」後就會全自動播完並生成 Step 3 譜面（建議用桌面版 Chrome／Edge）。";
         validateJsonBox();
         refreshPromptPreview();
       }
@@ -743,7 +680,7 @@
         songListEl.innerHTML = "";
 
         if (list.length === 0) {
-          songListEl.innerHTML = `<div style="font-size:13px;color:#94a3b8;">暫時未有 YouTube 歌曲，請喺左邊貼入連結同 Gemini 譜面 JSON 上架第一首歌！</div>`;
+          songListEl.innerHTML = `<div style="font-size:13px;color:#94a3b8;">暫時未有 YouTube 歌曲，請喺左邊貼入連結並按「開始全曲自動捉拍生譜」上架第一首歌！</div>`;
           return;
         }
 
@@ -794,18 +731,11 @@
       });
 
       document.getElementById("btn-load-yt").onclick = loadYouTubePreview;
-      btnModeA.onclick = () => startAudioDetect("A");
-      btnModeB.onclick = () => startAudioDetect("B");
+      btnAutoCapture.onclick = startAutoCapture;
       btnStopCapture.onclick = () => {
-        if (liveCapture && liveCapture.isActive()) {
-          liveCapture.stopCapture("手動停止捉拍");
+        if (tabCapture && tabCapture.isActive()) {
+          tabCapture.stopCapture("手動停止捉拍");
         }
-      };
-      document.getElementById("btn-tap-bpm").onclick = recordTap;
-      document.getElementById("btn-tap-reset").onclick = () => {
-        tapTimes = [];
-        tapVideoSec = [];
-        tapInfo.textContent = "已重置測拍。";
       };
       document.getElementById("btn-off-minus").onclick = () => {
         inpOffset.value = String((Number(inpOffset.value) || 0) - 50);
@@ -855,13 +785,6 @@
         });
       });
       inpJson.addEventListener("input", validateJsonBox);
-
-      window.addEventListener("keydown", (e) => {
-        if (e.code === "Space" && document.activeElement && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
-          e.preventDefault();
-          recordTap();
-        }
-      });
 
       refreshPromptPreview();
     })();
