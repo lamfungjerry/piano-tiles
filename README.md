@@ -20,6 +20,7 @@ piano-tiles/
 ├── index.html          # 主機 / 手掣統一入口
 ├── config.js           # 唯一設定中心（Firebase、WebRTC、遊戲參數）
 ├── README.md           # 專案架構、進度與驗收文件
+├── DEVLOG.md           # 實機踩坑紀錄、根因分析與防回歸守則
 ├── js/
 │   ├── config-guard.js # Fail-Fast 設定驗證與紅底報錯
 │   ├── network.js      # Firebase 信令＋WebRTC P2P 連線與延遲測速
