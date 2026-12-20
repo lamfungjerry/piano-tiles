@@ -503,6 +503,11 @@
     return {
       roomId,
       probeLatency: runLatencyProbe,
+      getLatency(player) {
+        const slot = slots[player];
+        if (!slot || !slot.connected || typeof slot.oneWayMs !== "number") return 0;
+        return slot.oneWayMs;
+      },
       destroy() {
         clearInterval(watchdogTimer);
         joinListeners.forEach(({ ref, handler }) => ref.off("value", handler));

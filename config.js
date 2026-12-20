@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v2.0.1",
+  APP_VERSION: "v3.0.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -26,7 +26,13 @@ window.CONFIG = {
     APPROACH_TIME_MS: 1200,
     PERFECT_WINDOW_MS: 55,
     GREAT_WINDOW_MS: 120,
-    HOLD_TAIL_GRACE_MS: 200
+    HOLD_TAIL_GRACE_MS: 200,
+    COUNTDOWN_MS: 2400,
+    SCORE_PERFECT: 100,
+    SCORE_GREAT: 60,
+    SCORE_HOLD_COMPLETE: 150,
+    KEY_BINDINGS_P1: ["KeyA", "KeyS", "KeyD", "KeyF"],
+    KEY_BINDINGS_P2: ["KeyJ", "KeyK", "KeyL", "Semicolon"]
   },
   CONTROLLER: {
     VIBRATE_MS: 12,

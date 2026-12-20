@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>鋼琴塊兒 Web — Phase 2 手掣手感與準備就緒</title>
+  <title>鋼琴塊兒 Web — Phase 3 雙人／單人街機音遊</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -39,6 +39,18 @@
     .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
     .btn-danger { background: #991b1b; }
     .btn-danger:hover { background: #b91c1c; }
+    .btn-primary {
+      padding: 11px 22px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(37, 99, 235, 0.4);
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
     .btn-ready {
       background: #2563eb;
       color: #fff;
@@ -69,12 +81,12 @@
     .b-err { background: #b91c1c; color: #fff; }
     .b-ready { background: #0284c7; color: #fff; }
 
-    /* ===== HOST VIEW (電腦端) ===== */
+    /* ===== HOST VIEW (電腦端大廳) ===== */
     #host-view {
       display: none;
-      max-width: 1080px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 18px;
     }
     .host-header {
       display: flex;
@@ -82,8 +94,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
-      padding: 16px 20px;
+      margin-bottom: 16px;
+      padding: 14px 18px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 16px;
@@ -102,10 +114,42 @@
       letter-spacing: 3px;
       color: #38bdf8;
     }
+    .game-setup-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 14px 18px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+    }
+    .setup-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .setup-select {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .kbd-hint {
+      font-size: 11px;
+      color: #94a3b8;
+    }
     .players-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
+      gap: 18px;
     }
     @media (max-width: 760px) {
       .players-grid { grid-template-columns: 1fr; }
@@ -114,10 +158,10 @@
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 16px;
-      padding: 20px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
     .card-top {
       display: flex;
@@ -137,8 +181,8 @@
       gap: 16px;
     }
     .qr-box {
-      width: 156px;
-      height: 156px;
+      width: 148px;
+      height: 148px;
       background: #fff;
       padding: 8px;
       border-radius: 12px;
@@ -150,20 +194,20 @@
     .meta-col {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       font-size: 13px;
       color: #cbd5e1;
       min-width: 0;
     }
     .latency-num {
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 800;
       color: #4ade80;
     }
     .lanes-preview {
       display: grid;
       gap: 10px;
-      height: 140px;
+      height: 112px;
     }
     .lane-lamp {
       border-radius: 12px;
@@ -174,7 +218,7 @@
       align-items: center;
       justify-content: center;
       font-weight: 700;
-      font-size: 16px;
+      font-size: 15px;
       color: #64748b;
       transition: transform 0.04s, background 0.04s, box-shadow 0.04s;
     }
@@ -186,6 +230,97 @@
     .lane-lamp[data-lane="1"].active { background: #facc15; border-color: #fde047; box-shadow: 0 0 24px #facc15; }
     .lane-lamp[data-lane="2"].active { background: #a855f7; border-color: #c084fc; box-shadow: 0 0 24px #a855f7; }
     .lane-lamp[data-lane="3"].active { background: #4ade80; border-color: #86efac; box-shadow: 0 0 24px #4ade80; }
+
+    /* ===== GAME STAGE OVERLAY (電腦端遊戲主畫面) ===== */
+    #game-stage {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: #020617;
+      flex-direction: column;
+    }
+    .stage-topbar {
+      padding: 10px 18px;
+      background: #0f172a;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .stage-progress-track {
+      height: 5px;
+      background: #1e293b;
+      width: 100%;
+    }
+    .stage-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #ec4899);
+      transition: width 0.08s linear;
+    }
+    #game-canvas {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ===== RESULT MODAL (結算畫面) ===== */
+    #result-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(2, 6, 23, 0.82);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .result-card {
+      width: 100%;
+      max-width: 640px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .result-winner {
+      text-align: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #facc15;
+    }
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .result-player-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+    }
+    .result-score-big {
+      font-size: 32px;
+      font-weight: 900;
+      color: #38bdf8;
+    }
+    .result-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
 
     /* ===== CONTROLLER VIEW (手機端) ===== */
     #ctrl-view {
@@ -372,11 +507,11 @@
   </style>
 </head>
 <body>
-  <!-- 電腦主機畫面 -->
+  <!-- 電腦主機大廳畫面 -->
   <div id="host-view">
     <div class="host-header">
       <h1 class="host-title">
-        <span>鋼琴塊兒 Web — Phase 2</span>
+        <span>鋼琴塊兒 Web</span>
         <span class="ver-tag js-ver-tag"></span>
       </h1>
       <div class="room-pill">
@@ -384,6 +519,32 @@
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
+      </div>
+    </div>
+
+    <div class="game-setup-bar">
+      <div class="setup-group">
+        <label for="sel-mode">模式：</label>
+        <select id="sel-mode" class="setup-select">
+          <option value="2p">雙人對戰（1P vs 2P）</option>
+          <option value="1p">單人挑戰（1P）</option>
+        </select>
+
+        <label for="sel-song">歌曲：</label>
+        <select id="sel-song" class="setup-select"></select>
+
+        <label for="sel-speed">速度：</label>
+        <select id="sel-speed" class="setup-select">
+          <option value="1">1.0x 正常</option>
+          <option value="1.2">1.2x 輕快</option>
+          <option value="1.5">1.5x 高速</option>
+        </select>
+
+        <button id="btn-host-mute" class="btn-sm" type="button">主機音效: 開</button>
+      </div>
+      <div class="setup-group">
+        <span class="kbd-hint">電腦鍵盤測試：1P (A S D F) ｜ 2P (J K L ;)</span>
+        <button id="btn-start-game" class="btn-primary" type="button">▶ 開始遊戲</button>
       </div>
     </div>
 
@@ -431,7 +592,7 @@
       </div>
     </div>
 
-    <details style="margin-top:18px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px 16px;">
+    <details style="margin-top:16px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px 16px;">
       <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#cbd5e1;">連線診斷 Log（點此展開 / 複製排錯）</summary>
       <div style="margin-top:10px;display:flex;gap:8px;">
         <button id="btn-host-copy-log" class="btn-sm" type="button">一鍵複製 Log</button>
@@ -439,6 +600,36 @@
       </div>
       <pre id="host-log-box" style="margin:10px 0 0;max-height:220px;overflow:auto;font-size:11px;line-height:1.45;color:#94a3b8;white-space:pre-wrap;word-break:break-all;"></pre>
     </details>
+  </div>
+
+  <!-- 電腦端全螢幕音遊主舞台 -->
+  <div id="game-stage">
+    <div class="stage-topbar">
+      <div>
+        <strong id="stage-song-title">歌曲</strong>
+        <span class="ver-tag js-ver-tag" style="margin-left:8px;"></span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-stage-restart" class="btn-sm" type="button" style="background:#2563eb;">↻ 1秒重開</button>
+        <button id="btn-stage-back" class="btn-sm btn-danger" type="button">返回大廳</button>
+      </div>
+    </div>
+    <div class="stage-progress-track">
+      <div id="stage-progress-fill" class="stage-progress-fill"></div>
+    </div>
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- 遊戲結算畫面 -->
+  <div id="result-modal">
+    <div class="result-card">
+      <div id="result-winner" class="result-winner">演奏完成！</div>
+      <div id="result-grid" class="result-grid"></div>
+      <div class="result-actions">
+        <button id="btn-res-restart" class="btn-primary" type="button">↻ 再來一局（1秒重開）</button>
+        <button id="btn-res-lobby" class="btn-sm" type="button" style="padding:11px 18px;font-size:14px;">換歌／返回大廳</button>
+      </div>
+    </div>
   </div>
 
   <!-- 手機手掣畫面 -->
@@ -502,10 +693,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=2.0.1"></script>
-  <script src="./js/config-guard.js?v=2.0.1"></script>
-  <script src="./js/network.js?v=2.0.1"></script>
-  <script src="./js/controller.js?v=2.0.1"></script>
+  <script src="./config.js?v=3.0.0"></script>
+  <script src="./js/config-guard.js?v=3.0.0"></script>
+  <script src="./js/network.js?v=3.0.0"></script>
+  <script src="./js/controller.js?v=3.0.0"></script>
+  <script src="./js/charts.js?v=3.0.0"></script>
+  <script src="./js/audio-engine.js?v=3.0.0"></script>
+  <script src="./js/host.js?v=3.0.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -528,6 +722,7 @@
     let activeController = null;
     let activeControllerUI = null;
     let stopLobbyWatch = null;
+    let activeGameEngine = null;
 
     function showOnlyView(viewId) {
       document.getElementById("host-view").style.display = viewId === "host-view" ? "block" : "none";
@@ -541,6 +736,16 @@
       db.ref(".info/connected").on("value", (snap) => {
         fbBadge.textContent = snap.val() ? "Firebase 已連線" : "Firebase 未連線";
         fbBadge.className = snap.val() ? "badge b-ok" : "badge b-conn";
+      });
+
+      // Populate song selector
+      const selSong = document.getElementById("sel-song");
+      selSong.innerHTML = "";
+      PianoCharts.list().forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = `${s.title} (${s.bpm} BPM)`;
+        selSong.appendChild(opt);
       });
 
       const counts = { 1: 0, 2: 0 };
@@ -560,6 +765,117 @@
       });
 
       let hostSession = null;
+
+      const stageEl = document.getElementById("game-stage");
+      const resultModal = document.getElementById("result-modal");
+      const progressFill = document.getElementById("stage-progress-fill");
+      const stageSongTitle = document.getElementById("stage-song-title");
+
+      activeGameEngine = PianoHostGame.createGameEngine({
+        canvas: document.getElementById("game-canvas"),
+        laneCount,
+        getLatencyMs(player) {
+          return hostSession ? hostSession.getLatency(player) : 0;
+        },
+        onHudUpdate(info) {
+          progressFill.style.width = `${Math.round(info.progress * 100)}%`;
+        },
+        onFinish(results) {
+          renderResults(results);
+        }
+      });
+
+      function renderResults(results) {
+        const winnerEl = document.getElementById("result-winner");
+        const gridEl = document.getElementById("result-grid");
+        gridEl.innerHTML = "";
+
+        if (results.mode === "2p" && results.summary.length === 2) {
+          const s1 = results.summary[0];
+          const s2 = results.summary[1];
+          if (s1.score > s2.score) {
+            winnerEl.textContent = "🏆 1P 勝出！";
+          } else if (s2.score > s1.score) {
+            winnerEl.textContent = "🏆 2P 勝出！";
+          } else {
+            winnerEl.textContent = "🤝 平手！勢均力敵！";
+          }
+        } else {
+          winnerEl.textContent = `🎹 ${results.song.title} 演奏完成！`;
+        }
+
+        results.summary.forEach((item) => {
+          const box = document.createElement("div");
+          box.className = "result-player-box";
+          box.innerHTML = `
+            <div style="font-weight:800;font-size:16px;">${item.player}P 成績</div>
+            <div class="result-score-big">${item.score}</div>
+            <div>最高連擊：<strong>${item.maxCombo} COMBO</strong></div>
+            <div>準確率：<strong>${item.accuracy}%</strong></div>
+            <div style="color:#94a3b8;font-size:12px;">PERFECT ${item.perfect} ｜ GREAT ${item.great} ｜ MISS ${item.miss}</div>
+          `;
+          gridEl.appendChild(box);
+        });
+
+        resultModal.style.display = "flex";
+      }
+
+      function launchGame() {
+        const mode = document.getElementById("sel-mode").value;
+        const song = PianoCharts.getById(selSong.value);
+        const speedMul = Number(document.getElementById("sel-speed").value);
+        stageSongTitle.textContent = `${song.title} · ${mode === "2p" ? "雙人對戰" : "單人模式"} · ${speedMul}x`;
+        progressFill.style.width = "0%";
+        resultModal.style.display = "none";
+        stageEl.style.display = "flex";
+        activeGameEngine.start({ mode, song, speedMul });
+      }
+
+      function backToHostLobby() {
+        activeGameEngine.stop();
+        resultModal.style.display = "none";
+        stageEl.style.display = "none";
+      }
+
+      // PC keyboard support (1P: A S D F, 2P: J K L ;)
+      const p1Keys = ConfigGuard.getConfig("GAME.KEY_BINDINGS_P1");
+      const p2Keys = ConfigGuard.getConfig("GAME.KEY_BINDINGS_P2");
+      const heldKbd = new Set();
+
+      window.addEventListener("keydown", (e) => {
+        if (stageEl.style.display !== "flex" || e.repeat) return;
+        const i1 = p1Keys.indexOf(e.code);
+        if (i1 >= 0 && !heldKbd.has(e.code)) {
+          heldKbd.add(e.code);
+          activeGameEngine.handleKey(1, i1, 1, "keyboard");
+          return;
+        }
+        const i2 = p2Keys.indexOf(e.code);
+        if (i2 >= 0 && !heldKbd.has(e.code)) {
+          heldKbd.add(e.code);
+          activeGameEngine.handleKey(2, i2, 1, "keyboard");
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (!heldKbd.has(e.code)) return;
+        heldKbd.delete(e.code);
+        const i1 = p1Keys.indexOf(e.code);
+        if (i1 >= 0) {
+          activeGameEngine.handleKey(1, i1, 0, "keyboard");
+          return;
+        }
+        const i2 = p2Keys.indexOf(e.code);
+        if (i2 >= 0) {
+          activeGameEngine.handleKey(2, i2, 0, "keyboard");
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        if (stageEl.style.display === "flex" && activeGameEngine) {
+          activeGameEngine.resize();
+        }
+      });
 
       function setReadyBadge(p, isReady) {
         const el = document.getElementById(`p${p}-ready`);
@@ -588,8 +904,8 @@
           const url = `${baseUrl}?room=${roomId}&p=${p}`;
           new QRCode(qrEl, {
             text: url,
-            width: 140,
-            height: 140,
+            width: 132,
+            height: 132,
             correctLevel: QRCode.CorrectLevel.M
           });
         });
@@ -619,6 +935,9 @@
             box.scrollTop = box.scrollHeight;
           },
           onKey(p, lane, state) {
+            if (activeGameEngine && activeGameEngine.isRunning()) {
+              activeGameEngine.handleKey(p, lane, state, "phone");
+            }
             const lamp = lampEls[p][lane];
             if (!lamp) return;
             if (state === 1) {
@@ -633,6 +952,16 @@
       }
 
       document.getElementById("btn-new-room").addEventListener("click", initRoom);
+      document.getElementById("btn-start-game").addEventListener("click", launchGame);
+      document.getElementById("btn-stage-restart").addEventListener("click", launchGame);
+      document.getElementById("btn-stage-back").addEventListener("click", backToHostLobby);
+      document.getElementById("btn-res-restart").addEventListener("click", launchGame);
+      document.getElementById("btn-res-lobby").addEventListener("click", backToHostLobby);
+      document.getElementById("btn-host-mute").addEventListener("click", () => {
+        const nextMuted = !PianoAudio.isMuted();
+        PianoAudio.setMuted(nextMuted);
+        document.getElementById("btn-host-mute").textContent = nextMuted ? "主機音效: 關" : "主機音效: 開";
+      });
       document.getElementById("p1-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(1));
       document.getElementById("p2-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(2));
       document.getElementById("btn-host-copy-log").addEventListener("click", () => {
@@ -897,6 +1226,12 @@
         "GAME.PERFECT_WINDOW_MS",
         "GAME.GREAT_WINDOW_MS",
         "GAME.HOLD_TAIL_GRACE_MS",
+        "GAME.COUNTDOWN_MS",
+        "GAME.SCORE_PERFECT",
+        "GAME.SCORE_GREAT",
+        "GAME.SCORE_HOLD_COMPLETE",
+        "GAME.KEY_BINDINGS_P1",
+        "GAME.KEY_BINDINGS_P2",
         "CONTROLLER.VIBRATE_MS",
         "CONTROLLER.PREVIEW_FREQS"
       ];
