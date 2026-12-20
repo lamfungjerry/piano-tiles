@@ -251,6 +251,15 @@
         <div id="p2-lanes" class="lanes-preview"></div>
       </div>
     </div>
+
+    <details style="margin-top:18px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px 16px;">
+      <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#cbd5e1;">連線診斷 Log（點此展開 / 複製排錯）</summary>
+      <div style="margin-top:10px;display:flex;gap:8px;">
+        <button id="btn-host-copy-log" class="btn-sm" type="button">一鍵複製 Log</button>
+        <button id="btn-host-clear-log" class="btn-sm" type="button">清空</button>
+      </div>
+      <pre id="host-log-box" style="margin:10px 0 0;max-height:220px;overflow:auto;font-size:11px;line-height:1.45;color:#94a3b8;white-space:pre-wrap;word-break:break-all;"></pre>
+    </details>
   </div>
 
   <!-- 手機手掣畫面 -->
@@ -262,6 +271,13 @@
       <button id="btn-reconnect" class="btn-sm" type="button">重連</button>
     </div>
     <div id="ctrl-debug" style="padding:4px 16px;font-size:11px;color:#94a3b8;background:#0f172a;border-bottom:1px solid #1e293b;">ICE: idle</div>
+    <details style="background:#0f172a;border-bottom:1px solid #1e293b;padding:4px 16px;">
+      <summary style="cursor:pointer;font-size:11px;color:#64748b;">連線診斷 Log（出錯時點開複製）</summary>
+      <div style="margin:6px 0;display:flex;gap:8px;">
+        <button id="btn-ctrl-copy-log" class="btn-sm" type="button">一鍵複製 Log</button>
+      </div>
+      <pre id="ctrl-log-box" style="margin:0 0 8px;max-height:140px;overflow:auto;font-size:10px;line-height:1.4;color:#94a3b8;white-space:pre-wrap;word-break:break-all;user-select:text;-webkit-user-select:text;"></pre>
+    </details>
     <div id="ctrl-banner" class="ctrl-banner"></div>
     <div id="ctrl-keys" class="ctrl-keys"></div>
   </div>
@@ -377,6 +393,11 @@
           onDebug(p, text) {
             document.getElementById(`p${p}-debug`).textContent = text;
           },
+          onLog(p, line) {
+            const box = document.getElementById("host-log-box");
+            box.textContent += line + "\n";
+            box.scrollTop = box.scrollHeight;
+          },
           onKey(p, lane, state) {
             const lamp = lampEls[p][lane];
             if (!lamp) return;
@@ -394,6 +415,13 @@
       document.getElementById("btn-new-room").addEventListener("click", initRoom);
       document.getElementById("p1-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(1));
       document.getElementById("p2-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(2));
+      document.getElementById("btn-host-copy-log").addEventListener("click", () => {
+        const txt = document.getElementById("host-log-box").textContent;
+        navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert("已複製電腦端 Log"));
+      });
+      document.getElementById("btn-host-clear-log").addEventListener("click", () => {
+        document.getElementById("host-log-box").textContent = "";
+      });
 
       initRoom();
     }
@@ -426,11 +454,20 @@
         },
         onDebug(text) {
           document.getElementById("ctrl-debug").textContent = text;
+        },
+        onLog(line) {
+          const box = document.getElementById("ctrl-log-box");
+          box.textContent += line + "\n";
+          box.scrollTop = box.scrollHeight;
         }
       });
 
       document.getElementById("btn-reconnect").addEventListener("click", () => {
         controller.reconnect();
+      });
+      document.getElementById("btn-ctrl-copy-log").addEventListener("click", () => {
+        const txt = document.getElementById("ctrl-log-box").textContent;
+        navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert("已複製手機端 Log"));
       });
 
       const keyEls = [];
