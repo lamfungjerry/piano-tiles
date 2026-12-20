@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v3.0.0",
+  APP_VERSION: "v3.1.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -23,11 +23,17 @@ window.CONFIG = {
   STORAGE_PREFIX: "piano_tiles_v1_",
   GAME: {
     DEFAULT_LANES: 4,
-    APPROACH_TIME_MS: 1200,
-    PERFECT_WINDOW_MS: 55,
-    GREAT_WINDOW_MS: 120,
-    HOLD_TAIL_GRACE_MS: 200,
+    APPROACH_TIME_MS: 1250,
+    PERFECT_WINDOW_MS: 85,
+    GREAT_WINDOW_MS: 175,
+    HOLD_TAIL_GRACE_MS: 220,
     COUNTDOWN_MS: 2400,
+    DEFAULT_TILE_HEIGHT: 110,
+    TILE_HEIGHT_PRESETS: {
+      compact: 72,
+      standard: 110,
+      large: 145
+    },
     SCORE_PERFECT: 100,
     SCORE_GREAT: 60,
     SCORE_HOLD_COMPLETE: 150,

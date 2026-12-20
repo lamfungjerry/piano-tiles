@@ -19,6 +19,7 @@
     const greatWinMs = ConfigGuard.getConfig("GAME.GREAT_WINDOW_MS");
     const holdGraceMs = ConfigGuard.getConfig("GAME.HOLD_TAIL_GRACE_MS");
     const countdownMs = ConfigGuard.getConfig("GAME.COUNTDOWN_MS");
+    const defaultTileHeight = ConfigGuard.getConfig("GAME.DEFAULT_TILE_HEIGHT");
     const scorePerfect = ConfigGuard.getConfig("GAME.SCORE_PERFECT");
     const scoreGreat = ConfigGuard.getConfig("GAME.SCORE_GREAT");
     const scoreHoldComplete = ConfigGuard.getConfig("GAME.SCORE_HOLD_COMPLETE");
@@ -26,6 +27,7 @@
     let mode = "1p"; // "1p" | "2p"
     let song = null;
     let speedMul = 1.0;
+    let tileHeight = defaultTileHeight;
     let running = false;
     let rafId = null;
     let lastCountdownStep = -1;
@@ -39,7 +41,7 @@
           lane: n.lane % laneCount,
           dur: n.dur,
           midi: n.midi,
-          status: "pending" // "pending" | "holding" | "hit" | "missed"
+          status: "pending"
         })),
         pressed: new Array(laneCount).fill(false),
         score: 0,
@@ -48,8 +50,10 @@
         perfect: 0,
         great: 0,
         miss: 0,
+        missFlashAt: -99999,
         popups: [],
-        bursts: []
+        bursts: [],
+        particles: []
       };
     }
 
@@ -78,6 +82,23 @@
     function pushBurst(ps, lane, nowMs) {
       ps.bursts.push({ lane, createdAt: nowMs });
       if (ps.bursts.length > 16) ps.bursts.shift();
+
+      const col = LANE_COLORS[lane % LANE_COLORS.length];
+      for (let i = 0; i < 12; i++) {
+        const angle = -Math.PI + Math.random() * Math.PI;
+        const speed = 70 + Math.random() * 190;
+        ps.particles.push({
+          lane,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 40,
+          size: 3 + Math.random() * 4,
+          color: i % 3 === 0 ? "#ffffff" : col.light,
+          createdAt: nowMs
+        });
+      }
+      if (ps.particles.length > 90) {
+        ps.particles.splice(0, ps.particles.length - 90);
+      }
     }
 
     function handleKey(player, lane, state, source) {
@@ -107,7 +128,7 @@
         const isPerfect = bestDiff <= perfectWinMs;
         ps.combo += 1;
         if (ps.combo > ps.maxCombo) ps.maxCombo = ps.combo;
-        const comboBonus = Math.min(50, ps.combo * 2);
+        const comboBonus = Math.min(60, ps.combo * 2);
 
         if (isPerfect) {
           ps.perfect += 1;
@@ -141,6 +162,7 @@
             n.status = "missed";
             ps.miss += 1;
             ps.combo = 0;
+            ps.missFlashAt = songMs;
             PianoAudio.playMiss();
             pushPopup(ps, "放早咗", "#f87171", songMs);
           }
@@ -172,6 +194,7 @@
             n.status = "missed";
             ps.miss += 1;
             ps.combo = 0;
+            ps.missFlashAt = songMs;
             PianoAudio.playMiss();
             pushPopup(ps, "MISS", "#f87171", songMs);
           } else if (n.status === "holding" && compMs >= n.t + n.dur) {
@@ -183,12 +206,26 @@
         }
 
         ps.popups = ps.popups.filter((pop) => songMs - pop.createdAt < 550);
-        ps.bursts = ps.bursts.filter((b) => songMs - b.createdAt < 240);
+        ps.bursts = ps.bursts.filter((b) => songMs - b.createdAt < 280);
+        ps.particles = ps.particles.filter((pt) => songMs - pt.createdAt < 420);
       }
 
       if (onHudUpdate) {
-        const progress = Math.max(0, Math.min(1, songMs / song.durationMs));
-        onHudUpdate({ progress, songMs, players });
+        const clampedMs = Math.max(0, Math.min(song.durationMs, songMs));
+        const progress = clampedMs / song.durationMs;
+        const remainingSec = Math.max(0, Math.ceil((song.durationMs - clampedMs) / 1000));
+        const totalSec = Math.ceil(song.durationMs / 1000);
+        const p1Score = players[1] ? players[1].score : 0;
+        const p2Score = players[2] ? players[2].score : 0;
+        onHudUpdate({
+          progress,
+          remainingSec,
+          totalSec,
+          mode,
+          p1Score,
+          p2Score,
+          diff: p1Score - p2Score
+        });
       }
 
       if (songMs >= song.durationMs) {
@@ -215,7 +252,7 @@
           accuracy: acc
         };
       });
-      return { mode, song, speedMul, summary };
+      return { mode, song, speedMul, tileHeight, summary };
     }
 
     function drawRoundRect(x, y, w, h, r) {
@@ -238,10 +275,31 @@
       const laneW = stageW / laneCount;
       const approachMs = baseApproachMs / speedMul;
       const pxPerMs = hitY / approachMs;
+      const isFever = ps.combo >= 15;
+      const isHot = ps.combo >= 8;
 
       // Stage backdrop
-      ctx.fillStyle = "#0b1220";
+      ctx.fillStyle = isFever ? "#111833" : "#0b1220";
       ctx.fillRect(x0, 0, stageW, stageH);
+
+      // Fever / Hot glowing stage border
+      if (isFever || isHot) {
+        ctx.save();
+        ctx.strokeStyle = isFever ? "#facc15" : "#38bdf8";
+        ctx.lineWidth = isFever ? 4 : 2;
+        ctx.strokeRect(x0 + 2, 2, stageW - 4, stageH - 4);
+        ctx.restore();
+      }
+
+      // Miss red edge flash
+      const missAge = songMs - ps.missFlashAt;
+      if (missAge >= 0 && missAge < 220) {
+        ctx.save();
+        ctx.globalAlpha = (1 - missAge / 220) * 0.28;
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(x0, 0, stageW, stageH);
+        ctx.restore();
+      }
 
       // Lanes & pressed glow
       for (let i = 0; i < laneCount; i++) {
@@ -274,77 +332,105 @@
         ctx.fillText(String(i + 1), lx + laneW / 2, hitY + (stageH - hitY) * 0.58);
       }
 
-      // Hit judgment line
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(x0, hitY - 2, stageW, 4);
+      // Hit judgment line (glowing bar)
+      ctx.fillStyle = isFever ? "#facc15" : "#e2e8f0";
+      ctx.fillRect(x0, hitY - 3, stageW, 6);
 
-      // Notes (short & hold)
+      // Notes (adjustable chunky short tiles & glowing long-press hold tiles)
       for (let i = 0; i < ps.notes.length; i++) {
         const n = ps.notes[i];
         if (n.status === "hit") continue;
         const headY = hitY - (n.t - songMs) * pxPerMs;
-        const tailY = n.dur > 0 ? hitY - (n.t + n.dur - songMs) * pxPerMs : headY - 34;
+        const shortH = tileHeight;
+        const tailY = n.dur > 0 ? hitY - (n.t + n.dur - songMs) * pxPerMs : headY - shortH;
 
-        if (tailY > stageH + 40 || headY < -40) continue;
+        if (tailY > stageH + 40 || headY < -shortH) continue;
 
         const lx = x0 + n.lane * laneW;
         const col = LANE_COLORS[n.lane % LANE_COLORS.length];
-        const pad = 6;
+        const pad = 5;
         const tileW = laneW - pad * 2;
 
         if (n.dur > 0) {
           const clampedHead = n.status === "holding" ? Math.min(headY, hitY) : headY;
           const bodyTop = Math.max(-20, tailY);
-          const bodyH = Math.max(20, clampedHead - bodyTop);
+          const bodyH = Math.max(shortH * 0.6, clampedHead - bodyTop);
 
-          ctx.globalAlpha = n.status === "missed" ? 0.35 : 0.92;
+          ctx.globalAlpha = n.status === "missed" ? 0.3 : 0.94;
           ctx.fillStyle = n.status === "holding" ? col.light : col.main;
-          drawRoundRect(lx + pad + 4, bodyTop, tileW - 8, bodyH, 10);
+          drawRoundRect(lx + pad + 3, bodyTop, tileW - 6, bodyH, 12);
           ctx.fill();
 
-          // Bright head cap
+          // Bright glossy head cap
           ctx.fillStyle = "#ffffff";
-          drawRoundRect(lx + pad, clampedHead - 16, tileW, 18, 8);
+          drawRoundRect(lx + pad, clampedHead - 22, tileW, 24, 10);
           ctx.fill();
+
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "800 11px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("HOLD", lx + laneW / 2, clampedHead - 6);
           ctx.globalAlpha = 1;
         } else {
-          ctx.globalAlpha = n.status === "missed" ? 0.3 : 1;
+          ctx.globalAlpha = n.status === "missed" ? 0.28 : 1;
           ctx.fillStyle = col.main;
-          drawRoundRect(lx + pad, headY - 30, tileW, 32, 9);
+          drawRoundRect(lx + pad, headY - shortH, tileW, shortH, 12);
           ctx.fill();
 
-          ctx.fillStyle = "rgba(255,255,255,0.45)";
-          drawRoundRect(lx + pad + 5, headY - 25, tileW - 10, 8, 4);
+          // Top & bottom glossy highlights so it looks like an arcade piano tile
+          ctx.fillStyle = "rgba(255,255,255,0.42)";
+          drawRoundRect(lx + pad + 6, headY - shortH + 8, tileW - 12, Math.max(10, shortH * 0.16), 5);
+          ctx.fill();
+
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          drawRoundRect(lx + pad + 4, headY - 12, tileW - 8, 8, 4);
           ctx.fill();
           ctx.globalAlpha = 1;
         }
       }
 
-      // Hit bursts
+      // Hit bursts (expanding rings)
       for (let i = 0; i < ps.bursts.length; i++) {
         const b = ps.bursts[i];
-        const ratio = 1 - (songMs - b.createdAt) / 240;
+        const ratio = 1 - (songMs - b.createdAt) / 280;
         if (ratio <= 0) continue;
         const col = LANE_COLORS[b.lane % LANE_COLORS.length];
         const cx = x0 + b.lane * laneW + laneW / 2;
         ctx.save();
-        ctx.globalAlpha = ratio * 0.85;
+        ctx.globalAlpha = ratio * 0.9;
         ctx.strokeStyle = col.light;
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(cx, hitY, 16 + (1 - ratio) * 28, 0, Math.PI * 2);
+        ctx.arc(cx, hitY, 18 + (1 - ratio) * 34, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
+      // Particle sparks
+      for (let i = 0; i < ps.particles.length; i++) {
+        const pt = ps.particles[i];
+        const ageSec = (songMs - pt.createdAt) / 1000;
+        const life = 1 - ageSec / 0.42;
+        if (life <= 0) continue;
+        const cx = x0 + pt.lane * laneW + laneW / 2 + pt.vx * ageSec;
+        const cy = hitY + pt.vy * ageSec + 280 * ageSec * ageSec;
+        ctx.save();
+        ctx.globalAlpha = life;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pt.size * life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Top HUD inside stage
-      ctx.fillStyle = "rgba(15,23,42,0.78)";
-      ctx.fillRect(x0, 0, stageW, 56);
+      ctx.fillStyle = "rgba(15,23,42,0.82)";
+      ctx.fillRect(x0, 0, stageW, 58);
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#f8fafc";
       ctx.font = "800 18px system-ui, sans-serif";
-      ctx.fillText(`${ps.player}P${isLeader ? " 👑" : ""}`, x0 + 14, 24);
+      ctx.fillText(`${ps.player}P${isLeader ? " 👑" : ""}${isFever ? " 🔥" : ""}`, x0 + 14, 24);
 
       const lat = getLatencyMs ? getLatencyMs(ps.player) : 0;
       ctx.fillStyle = "#94a3b8";
@@ -354,12 +440,12 @@
       ctx.textAlign = "right";
       ctx.fillStyle = "#38bdf8";
       ctx.font = "800 24px system-ui, sans-serif";
-      ctx.fillText(String(ps.score), x0 + stageW - 14, 30);
+      ctx.fillText(String(ps.score), x0 + stageW - 14, 28);
 
       if (ps.combo >= 2) {
-        ctx.fillStyle = "#facc15";
+        ctx.fillStyle = isFever ? "#facc15" : "#4ade80";
         ctx.font = "800 13px system-ui, sans-serif";
-        ctx.fillText(`${ps.combo} COMBO`, x0 + stageW - 14, 48);
+        ctx.fillText(`${ps.combo} COMBO${isFever ? " FEVER!" : ""}`, x0 + stageW - 14, 48);
       }
 
       // Floating judgment popups
@@ -367,13 +453,13 @@
         const pop = ps.popups[i];
         const age = songMs - pop.createdAt;
         const alpha = Math.max(0, 1 - age / 550);
-        const yOffset = (age / 550) * 32;
+        const yOffset = (age / 550) * 38;
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = pop.color;
-        ctx.font = "800 22px system-ui, sans-serif";
+        ctx.font = "900 24px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(pop.text, x0 + stageW / 2, hitY - 56 - yOffset);
+        ctx.fillText(pop.text, x0 + stageW / 2, hitY - 64 - yOffset);
         ctx.restore();
       }
     }
@@ -389,12 +475,12 @@
       ctx.fillRect(0, 0, w, h);
 
       if (mode === "1p") {
-        const stageW = Math.min(520, w - 24);
+        const stageW = Math.min(540, w - 24);
         const x0 = (w - stageW) / 2;
         drawStageForPlayer(players[1], x0, stageW, h, songMs, false);
       } else {
         const gap = 24;
-        const stageW = Math.min(460, (w - gap * 3) / 2);
+        const stageW = Math.min(480, (w - gap * 3) / 2);
         const totalW = stageW * 2 + gap;
         const x1 = (w - totalW) / 2;
         const x2 = x1 + stageW + gap;
@@ -404,7 +490,6 @@
         drawStageForPlayer(players[2], x2, stageW, h, songMs, p2Lead);
       }
 
-      // Countdown overlay
       if (songMs < 0) {
         const num = Math.max(1, Math.ceil(-songMs / 800));
         ctx.fillStyle = "rgba(2,6,23,0.45)";
@@ -431,6 +516,7 @@
       mode = startOpts.mode;
       song = startOpts.song;
       speedMul = startOpts.speedMul;
+      tileHeight = startOpts.tileHeight || defaultTileHeight;
       lastCountdownStep = -1;
 
       players = {
@@ -443,12 +529,14 @@
       resizeCanvas();
       PianoAudio.unlock();
       PianoAudio.startSongClock(countdownMs);
+      PianoAudio.startBackingTrack(song);
       running = true;
       rafId = window.requestAnimationFrame(loop);
     }
 
     function stop() {
       running = false;
+      PianoAudio.stopBackingTrack();
       if (rafId !== null && window.cancelAnimationFrame) {
         window.cancelAnimationFrame(rafId);
       }

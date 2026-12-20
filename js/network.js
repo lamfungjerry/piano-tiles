@@ -500,9 +500,23 @@
       joinListeners.push({ ref: joinRef, handler });
     });
 
+    function broadcastGameEvent(payload) {
+      const packet = Object.assign({ ts: Date.now() }, payload);
+      [1, 2].forEach((p) => {
+        const slot = slots[p];
+        if (!slot || !slot.connected) return;
+        if (slot.transport === "webrtc" && slot.dc && slot.dc.readyState === "open") {
+          try { slot.dc.send(JSON.stringify(packet)); } catch (_) {}
+        } else if (slot.transport === "firebase" && slot.fbRef) {
+          slot.fbRef.child("game").set(packet);
+        }
+      });
+    }
+
     return {
       roomId,
       probeLatency: runLatencyProbe,
+      broadcastGameEvent,
       getLatency(player) {
         const slot = slots[player];
         if (!slot || !slot.connected || typeof slot.oneWayMs !== "number") return 0;
@@ -624,6 +638,12 @@
         if (!msg || transport !== "firebase") return;
         log(`FB_LATENCY oneWay=${msg.oneWay}ms type=${msg.connType}`);
         if (callbacks.onLatency) callbacks.onLatency(msg.oneWay, msg.connType);
+      });
+
+      fbRef.child("game").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || transport !== "firebase") return;
+        if (callbacks.onGameEvent) callbacks.onGameEvent(msg);
       });
 
       fbRef.child("status").set({ mode: "firebase", clientId, ts: Date.now() });
@@ -755,6 +775,8 @@
             } else if (msg.t === "lat") {
               log(`LATENCY oneWay=${msg.oneWay}ms type=${msg.connType}`);
               if (callbacks.onLatency) callbacks.onLatency(msg.oneWay, msg.connType);
+            } else if (msg.t === "game_start" || msg.t === "game_stop") {
+              if (callbacks.onGameEvent) callbacks.onGameEvent(msg);
             }
           };
         };

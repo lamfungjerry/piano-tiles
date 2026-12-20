@@ -1,4 +1,5 @@
 (function () {
+  const LANE_COLORS = ["#ec4899", "#facc15", "#a855f7", "#4ade80"];
   let audioCtx = null;
 
   function ensureAudioUnlocked() {
@@ -10,7 +11,6 @@
     if (audioCtx.state === "suspended") {
       audioCtx.resume();
     }
-    // Silent warm-up buffer to ensure iOS Safari audio hardware wakes up immediately
     try {
       const buf = audioCtx.createBuffer(1, 1, 22050);
       const src = audioCtx.createBufferSource();
@@ -46,15 +46,27 @@
 
   function createControllerUI(options) {
     const keysWrap = options.keysWrap;
+    const previewCanvas = options.previewCanvas;
     const laneCount = options.laneCount;
     const onKeyChange = options.onKeyChange;
     const vibrateMs = ConfigGuard.getConfig("CONTROLLER.VIBRATE_MS");
     const previewFreqs = ConfigGuard.getConfig("CONTROLLER.PREVIEW_FREQS");
+    const baseApproachMs = ConfigGuard.getConfig("GAME.APPROACH_TIME_MS");
+    const defaultTileHeight = ConfigGuard.getConfig("GAME.DEFAULT_TILE_HEIGHT");
 
     let sfxEnabled = true;
+    let previewEnabled = true;
     let isLocked = false;
     let isReady = false;
     let destroyed = false;
+
+    // Mobile falling-tile preview state
+    let previewCtx = previewCanvas && previewCanvas.getContext ? previewCanvas.getContext("2d") : null;
+    let previewRaf = null;
+    let previewSong = null;
+    let previewStartPerfMs = 0;
+    let previewSpeedMul = 1.0;
+    let previewTileH = defaultTileHeight;
 
     keysWrap.innerHTML = "";
     keysWrap.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
@@ -70,7 +82,6 @@
       keyEls.push(el);
     }
 
-    // Track each touch identifier -> currently pressed lane index (-1 if slid outside)
     const activeTouches = new Map();
     const laneCounts = new Array(laneCount).fill(0);
     let mouseDownLane = -1;
@@ -123,6 +134,113 @@
       }
     }
 
+    function resizePreview() {
+      if (!previewCanvas || !previewCtx) return { w: 320, h: 200 };
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = previewCanvas.getBoundingClientRect ? previewCanvas.getBoundingClientRect() : { width: 360, height: 220 };
+      const w = Math.max(240, Math.round(rect.width || 360));
+      const h = Math.max(120, Math.round(rect.height || 220));
+      previewCanvas.width = Math.round(w * dpr);
+      previewCanvas.height = Math.round(h * dpr);
+      if (previewCtx.setTransform) previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h };
+    }
+
+    function drawPreviewFrame() {
+      if (!previewSong || !previewCtx || !previewEnabled) return;
+      const songMs = performance.now() - previewStartPerfMs;
+      if (songMs >= previewSong.durationMs) {
+        stopFallingPreview();
+        return;
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = previewCanvas.width / dpr;
+      const h = previewCanvas.height / dpr;
+      const laneW = w / laneCount;
+      const hitY = h - 6;
+      const approachMs = baseApproachMs / previewSpeedMul;
+      const pxPerMs = hitY / approachMs;
+      const scaledShortH = Math.max(36, Math.round(previewTileH * 0.52));
+
+      previewCtx.clearRect(0, 0, w, h);
+      previewCtx.fillStyle = "#090f1d";
+      previewCtx.fillRect(0, 0, w, h);
+
+      // Lane dividers
+      for (let i = 1; i < laneCount; i++) {
+        previewCtx.strokeStyle = "rgba(148,163,184,0.16)";
+        previewCtx.lineWidth = 1;
+        previewCtx.beginPath();
+        previewCtx.moveTo(i * laneW, 0);
+        previewCtx.lineTo(i * laneW, h);
+        previewCtx.stroke();
+      }
+
+      // Falling tiles synced with host song clock
+      const notes = previewSong.notes;
+      for (let i = 0; i < notes.length; i++) {
+        const n = notes[i];
+        const lane = n.lane % laneCount;
+        const headY = hitY - (n.t - songMs) * pxPerMs;
+        const tailY = n.dur > 0 ? hitY - (n.t + n.dur - songMs) * pxPerMs : headY - scaledShortH;
+        if (tailY > h + 20 || headY < -scaledShortH) continue;
+
+        const lx = lane * laneW + 5;
+        const tw = laneW - 10;
+        const col = LANE_COLORS[lane % LANE_COLORS.length];
+
+        previewCtx.fillStyle = col;
+        const topY = Math.max(-10, tailY);
+        const bh = Math.max(24, Math.min(hitY, headY) - topY);
+        previewCtx.fillRect(lx, topY, tw, bh);
+
+        previewCtx.fillStyle = "rgba(255,255,255,0.75)";
+        previewCtx.fillRect(lx + 2, Math.min(hitY, headY) - 6, tw - 4, 5);
+      }
+
+      // Bottom hit bar right above touch keys
+      previewCtx.fillStyle = "#e2e8f0";
+      previewCtx.fillRect(0, hitY - 2, w, 4);
+
+      if (songMs < 0) {
+        const num = Math.max(1, Math.ceil(-songMs / 800));
+        previewCtx.fillStyle = "#f8fafc";
+        previewCtx.font = "900 44px system-ui, sans-serif";
+        previewCtx.textAlign = "center";
+        previewCtx.fillText(String(num), w / 2, h / 2 + 14);
+      }
+
+      previewRaf = window.requestAnimationFrame(drawPreviewFrame);
+    }
+
+    function startFallingPreview(opts) {
+      stopFallingPreview();
+      if (!previewCanvas || !previewCtx || !opts.song) return;
+      previewSong = opts.song;
+      previewSpeedMul = opts.speedMul || 1.0;
+      previewTileH = opts.tileHeight || defaultTileHeight;
+      const compCountdown = Math.max(0, (opts.countdownMs || 0) - (opts.oneWayMs || 0));
+      previewStartPerfMs = performance.now() + compCountdown;
+
+      if (previewEnabled) {
+        previewCanvas.style.display = "block";
+        resizePreview();
+        previewRaf = window.requestAnimationFrame(drawPreviewFrame);
+      }
+    }
+
+    function stopFallingPreview() {
+      previewSong = null;
+      if (previewRaf !== null && window.cancelAnimationFrame) {
+        window.cancelAnimationFrame(previewRaf);
+      }
+      previewRaf = null;
+      if (previewCanvas) {
+        previewCanvas.style.display = "none";
+      }
+    }
+
     function handleTouchStart(e) {
       e.preventDefault();
       for (const t of e.changedTouches) {
@@ -132,7 +250,6 @@
       }
     }
 
-    // Slide-out & slide-across protection: prevent stuck keys when finger drifts off a lane
     function handleTouchMove(e) {
       e.preventDefault();
       for (const t of e.changedTouches) {
@@ -210,6 +327,22 @@
       isSfxEnabled() {
         return sfxEnabled;
       },
+      setPreviewEnabled(enabled) {
+        previewEnabled = Boolean(enabled);
+        if (!previewEnabled && previewCanvas) {
+          previewCanvas.style.display = "none";
+        } else if (previewEnabled && previewSong && previewCanvas) {
+          previewCanvas.style.display = "block";
+          resizePreview();
+          if (previewRaf === null) previewRaf = window.requestAnimationFrame(drawPreviewFrame);
+        }
+        return previewEnabled;
+      },
+      isPreviewEnabled() {
+        return previewEnabled;
+      },
+      startFallingPreview,
+      stopFallingPreview,
       setReady(ready) {
         isReady = Boolean(ready);
         if (isReady) ensureAudioUnlocked();
@@ -228,6 +361,7 @@
       releaseAllKeys,
       destroy() {
         destroyed = true;
+        stopFallingPreview();
         releaseAllKeys();
         if (keysWrap.removeEventListener) {
           keysWrap.removeEventListener("touchstart", handleTouchStart);
