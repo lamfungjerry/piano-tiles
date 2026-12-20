@@ -26,6 +26,18 @@
 
 ---
 
+## [2026-12-20] Bug #03：v1.3.0 手機端連線出現全黑畫面（JS Temporal Dead Zone）
+
+- **現象**：電腦端正常顯示 `v1.3.0`，但 iPhone 與 Android 掃碼進入 `?room=xxxx&p=1` 時畫面全黑（所有 View 保持 `display: none`）。
+- **根本原因**：`index.html` 將 `(function bootApp() { ... })()` 放在 `<script>` 最頂部，啟動時即時呼叫 `startController()`，而 `let activeController = null;` 宣告在下方，觸發 JavaScript TDZ `ReferenceError: Cannot access 'activeController' before initialization`；加上缺少全域 `window.onerror` 捕捉，令手機端靜默停在黑底。
+- **修復方案（v1.3.1）**：
+  1. 將所有頂層狀態變數（`activeController`、`ctrlKeysInitialized`、`stopLobbyWatch`）移到 `<script>` 最頂部，並將 `bootApp()` 移至 `<script>` 最底部。
+  2. 加入全域 `window.addEventListener("error")` 與 `unhandledrejection` 紅色報錯覆蓋層，確保以後任何執行期錯誤都會即時顯示原因，不再出現黑畫面。
+- **防回歸守則**：
+  - 每次 commit 前，必須以自動化腳本模擬執行全部 3 種入口模式（電腦 Host `""`、手機 Controller `"?room=1234&p=1"`、手機 Lobby `"?mode=lobby&room=1234"`）並確認零錯誤、對應 View 正確顯示後才可提交。
+
+---
+
 ## [2026-12-20] 架構守則 #03：iPhone 純網頁震動限制
 
 - **背景**：iOS 所有瀏覽器底層皆為 WebKit，不支援 `navigator.vibrate()`；隱藏 `<input type="checkbox" switch>` 的程式觸發震動手法自 iOS 26.5 起已被 Apple 封鎖。

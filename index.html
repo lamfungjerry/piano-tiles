@@ -416,54 +416,31 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=1.3.0"></script>
-  <script src="./js/config-guard.js?v=1.3.0"></script>
-  <script src="./js/network.js?v=1.3.0"></script>
+  <script src="./config.js?v=1.3.1"></script>
+  <script src="./js/config-guard.js?v=1.3.1"></script>
+  <script src="./js/network.js?v=1.3.1"></script>
   <script>
-    (function bootApp() {
-      const REQUIRED_KEYS = [
-        "APP_VERSION",
-        "FIREBASE.apiKey",
-        "FIREBASE.authDomain",
-        "FIREBASE.databaseURL",
-        "FIREBASE.projectId",
-        "FIREBASE.storageBucket",
-        "FIREBASE.messagingSenderId",
-        "FIREBASE.appId",
-        "DB_PATHS.ROOMS",
-        "DB_PATHS.LEADERBOARD",
-        "WEBRTC.ICE_SERVERS",
-        "STORAGE_PREFIX",
-        "GAME.DEFAULT_LANES",
-        "GAME.APPROACH_TIME_MS",
-        "GAME.PERFECT_WINDOW_MS",
-        "GAME.GREAT_WINDOW_MS",
-        "GAME.HOLD_TAIL_GRACE_MS"
-      ];
-      ConfigGuard.validateConfig(REQUIRED_KEYS);
-
-      const appVersion = ConfigGuard.getConfig("APP_VERSION");
-      document.querySelectorAll(".js-ver-tag").forEach((el) => {
-        el.textContent = appVersion;
-      });
-
-      firebase.initializeApp(ConfigGuard.getConfig("FIREBASE"));
-      const db = firebase.database();
-      const laneCount = ConfigGuard.getConfig("GAME.DEFAULT_LANES");
-
-      const params = new URLSearchParams(window.location.search);
-      const roomParam = params.get("room");
-      const playerParam = params.get("p");
-      const modeParam = params.get("mode");
-
-      if (modeParam === "lobby") {
-        openLobby(db, laneCount, roomParam || "");
-      } else if (roomParam && (playerParam === "1" || playerParam === "2")) {
-        startController(db, roomParam, Number(playerParam), laneCount);
-      } else {
-        startHost(db, laneCount);
+    function showFatalScreen(msg) {
+      let box = document.getElementById("fatal-error-overlay");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "fatal-error-overlay";
+        box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#450a0a;color:#fecaca;padding:24px;font-family:monospace;font-size:13px;overflow:auto;white-space:pre-wrap;";
+        document.body.appendChild(box);
       }
-    })();
+      box.textContent += "[ERROR] " + msg + "\n";
+    }
+    window.addEventListener("error", (e) => {
+      showFatalScreen((e.message || "Unknown error") + (e.filename ? " @ " + e.filename + ":" + e.lineno : ""));
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+      showFatalScreen("Unhandled Promise: " + reason);
+    });
+
+    let activeController = null;
+    let ctrlKeysInitialized = false;
+    let stopLobbyWatch = null;
 
     function showOnlyView(viewId) {
       document.getElementById("host-view").style.display = viewId === "host-view" ? "block" : "none";
@@ -572,8 +549,7 @@
       initRoom();
     }
 
-    let activeController = null;
-    let ctrlKeysInitialized = false;
+
 
     function startController(db, roomId, player, laneCount) {
       if (activeController) {
@@ -708,7 +684,7 @@
       }
     }
 
-    let stopLobbyWatch = null;
+
 
     function openLobby(db, laneCount, initialRoom) {
       if (stopLobbyWatch) {
@@ -790,6 +766,51 @@
         resetSlots("未查詢");
       }
     }
+
+    (function bootApp() {
+      const REQUIRED_KEYS = [
+        "APP_VERSION",
+        "FIREBASE.apiKey",
+        "FIREBASE.authDomain",
+        "FIREBASE.databaseURL",
+        "FIREBASE.projectId",
+        "FIREBASE.storageBucket",
+        "FIREBASE.messagingSenderId",
+        "FIREBASE.appId",
+        "DB_PATHS.ROOMS",
+        "DB_PATHS.LEADERBOARD",
+        "WEBRTC.ICE_SERVERS",
+        "STORAGE_PREFIX",
+        "GAME.DEFAULT_LANES",
+        "GAME.APPROACH_TIME_MS",
+        "GAME.PERFECT_WINDOW_MS",
+        "GAME.GREAT_WINDOW_MS",
+        "GAME.HOLD_TAIL_GRACE_MS"
+      ];
+      ConfigGuard.validateConfig(REQUIRED_KEYS);
+
+      const appVersion = ConfigGuard.getConfig("APP_VERSION");
+      document.querySelectorAll(".js-ver-tag").forEach((el) => {
+        el.textContent = appVersion;
+      });
+
+      firebase.initializeApp(ConfigGuard.getConfig("FIREBASE"));
+      const db = firebase.database();
+      const laneCount = ConfigGuard.getConfig("GAME.DEFAULT_LANES");
+
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get("room");
+      const playerParam = params.get("p");
+      const modeParam = params.get("mode");
+
+      if (modeParam === "lobby") {
+        openLobby(db, laneCount, roomParam || "");
+      } else if (roomParam && (playerParam === "1" || playerParam === "2")) {
+        startController(db, roomParam, Number(playerParam), laneCount);
+      } else {
+        startHost(db, laneCount);
+      }
+    })();
   </script>
 </body>
 </html>
