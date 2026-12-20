@@ -23,12 +23,15 @@
     const scorePerfect = ConfigGuard.getConfig("GAME.SCORE_PERFECT");
     const scoreGreat = ConfigGuard.getConfig("GAME.SCORE_GREAT");
     const scoreHoldComplete = ConfigGuard.getConfig("GAME.SCORE_HOLD_COMPLETE");
+    const rampStartMul = ConfigGuard.getConfig("GAME.RAMP_START_MUL");
+    const rampEndMul = ConfigGuard.getConfig("GAME.RAMP_END_MUL");
 
     const ctrlSyncIntervalMs = ConfigGuard.getConfig("YOUTUBE.CONTROLLER_SYNC_INTERVAL_MS");
 
     let mode = "1p"; // "1p" | "2p"
     let song = null;
     let speedMul = 1.0;
+    let speedMode = "fixed"; // "fixed" | "ramp"
     let tileHeight = defaultTileHeight;
     let externalClock = null;
     let centerReserveW = 0;
@@ -49,6 +52,15 @@
 
     function isClockPaused() {
       return Boolean(externalClock && externalClock.isPausedOrBuffering && externalClock.isPausedOrBuffering());
+    }
+
+    function getEffectiveSpeedMul(songMs) {
+      if (speedMode !== "ramp" || !song) return speedMul;
+      const startAt = Math.max(0, introEndMs);
+      if (songMs <= startAt) return rampStartMul;
+      const span = Math.max(1, song.durationMs - startAt);
+      const ratio = Math.max(0, Math.min(1, (songMs - startAt) / span));
+      return rampStartMul + (rampEndMul - rampStartMul) * ratio;
     }
 
     function createPlayerState(p, notes, introLimitMs) {
@@ -282,6 +294,11 @@
         const p2 = players[2];
         const p1Total = p1 ? (p1.perfect + p1.great + p1.miss) : 0;
         const p1Acc = p1Total > 0 ? Math.round(((p1.perfect + p1.great * 0.65) / p1Total) * 100) : 100;
+        const p2Total = p2 ? (p2.perfect + p2.great + p2.miss) : 0;
+        const p2Acc = p2Total > 0 ? Math.round(((p2.perfect + p2.great * 0.65) / p2Total) * 100) : 100;
+        const curSpeedMul = getEffectiveSpeedMul(songMs);
+        const inWarmup = introEndMs > 0 && songMs < introEndMs;
+        const introRatio = song.durationMs > 0 ? Math.max(0, Math.min(1, introEndMs / song.durationMs)) : 0;
         onHudUpdate({
           progress,
           remainingSec,
@@ -291,7 +308,13 @@
           p1Combo: p1 ? p1.combo : 0,
           p1Accuracy: p1Acc,
           p2Score: p2 ? p2.score : 0,
+          p2Combo: p2 ? p2.combo : 0,
+          p2Accuracy: p2Acc,
           diff: (p1 ? p1.score : 0) - (p2 ? p2.score : 0),
+          currentSpeedMul: curSpeedMul,
+          speedMode,
+          inWarmup,
+          introRatio,
           paused: Boolean(paused)
         });
       }
@@ -321,7 +344,7 @@
           accuracy: acc
         };
       });
-      return { mode, song, speedMul, tileHeight, summary };
+      return { mode, song, speedMul, speedMode, tileHeight, summary };
     }
 
     function drawRoundRect(x, y, w, h, r) {
@@ -342,7 +365,8 @@
     function drawStageForPlayer(ps, x0, stageW, stageH, songMs, isLeader) {
       const hitY = stageH * 0.84;
       const laneW = stageW / laneCount;
-      const approachMs = baseApproachMs / speedMul;
+      const effectiveSpeed = getEffectiveSpeedMul(songMs);
+      const approachMs = baseApproachMs / effectiveSpeed;
       const pxPerMs = hitY / approachMs;
       const isFever = ps.combo >= 15;
       const isHot = ps.combo >= 8;
@@ -749,6 +773,7 @@
       mode = startOpts.mode;
       song = startOpts.song;
       speedMul = startOpts.speedMul;
+      speedMode = startOpts.speedMode === "ramp" ? "ramp" : "fixed";
       tileHeight = startOpts.tileHeight || defaultTileHeight;
       externalClock = startOpts.clock || null;
       centerReserveW = Number(startOpts.centerReserveW || 0);

@@ -322,17 +322,27 @@
       max-width: 480px;
       min-width: 300px;
     }
-    #stage-body.yt-2p #stage-yt-panel {
+    #stage-body.yt-2p #stage-yt-panel,
+    #stage-body.battle-2p #stage-yt-panel {
       display: flex;
       position: absolute;
-      top: 12px;
+      top: 10px;
+      bottom: 10px;
       left: 50%;
       transform: translateX(-50%);
-      width: 304px;
+      width: 312px;
       background: rgba(11, 18, 32, 0.96);
       border: 1px solid #334155;
       border-radius: 14px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      overflow-y: auto;
+    }
+    #stage-body.battle-2p #stage-yt-panel {
+      justify-content: center;
+    }
+    #stage-body.battle-2p .yt-video-box,
+    #stage-body.battle-2p #yt-sync-status {
+      display: none;
     }
     .yt-video-box {
       width: 100%;
@@ -340,6 +350,7 @@
       background: #000;
       border-radius: 10px;
       overflow: hidden;
+      flex-shrink: 0;
     }
     .yt-sync-pill {
       padding: 6px 10px;
@@ -350,6 +361,7 @@
       font-weight: 700;
       color: #facc15;
       text-align: center;
+      flex-shrink: 0;
     }
     .yt-sync-pill.playing { color: #4ade80; border-color: #15803d; }
     .yt-sync-pill.error { color: #fecaca; background: #7f1d1d; border-color: #ef4444; }
@@ -366,6 +378,223 @@
       font-size: 36px;
       font-weight: 900;
       color: #38bdf8;
+    }
+    @keyframes b2Pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+    .battle-2p-card {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    #stage-body.yt-2p .battle-2p-card,
+    #stage-body.battle-2p .battle-2p-card {
+      display: flex;
+    }
+    .b2-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .b2-timer {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      color: #38bdf8;
+      line-height: 1;
+    }
+    .b2-timer.urgent {
+      color: #f87171;
+      text-shadow: 0 0 14px rgba(248, 113, 113, 0.75);
+      animation: b2Pulse 0.7s infinite;
+    }
+    .b2-speed-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    .b2-speed-badge.ramp {
+      background: rgba(234, 88, 12, 0.2);
+      border-color: #fb923c;
+      color: #fdba74;
+    }
+    .b2-speed-badge.warmup {
+      background: rgba(14, 165, 233, 0.2);
+      border-color: #38bdf8;
+      color: #bae6fd;
+    }
+    .b2-overtake {
+      opacity: 0;
+      max-height: 0;
+      overflow: hidden;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #f59e0b, #ec4899, #38bdf8);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 0.6px;
+      transition: opacity 0.2s, max-height 0.2s, padding 0.2s;
+    }
+    .b2-overtake.show {
+      opacity: 1;
+      max-height: 36px;
+      padding: 6px 10px;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+    }
+    .b2-scores {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .b2-pbox {
+      background: #020617;
+      border: 1.5px solid #334155;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .b2-pbox.p1 { border-top: 3px solid #ec4899; }
+    .b2-pbox.p2 { border-top: 3px solid #4ade80; }
+    .b2-pbox.leading {
+      border-color: #facc15;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.28);
+    }
+    .b2-phead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .b2-pscore {
+      font-size: 24px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .b2-pmeta {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .b2-diff {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: #facc15;
+    }
+    .b2-race-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .b2-race-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .b2-track {
+      position: relative;
+      height: 56px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .b2-tick {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(148, 163, 184, 0.22);
+    }
+    .b2-tick.intro {
+      width: 2px;
+      background: rgba(250, 204, 21, 0.7);
+      display: none;
+    }
+    .b2-tick.finish {
+      right: 8px;
+      width: 3px;
+      background: repeating-linear-gradient(to bottom, #facc15 0 4px, #0f172a 4px 8px);
+    }
+    .b2-rail {
+      position: absolute;
+      left: 8px;
+      right: 12px;
+      height: 2px;
+      background: rgba(148, 163, 184, 0.22);
+    }
+    .b2-rail.r1 { top: 18px; }
+    .b2-rail.r2 { bottom: 16px; }
+    .b2-runner {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 900;
+      color: #0f172a;
+      white-space: nowrap;
+      transition: left 0.12s linear;
+      z-index: 2;
+    }
+    .b2-runner.p1 {
+      top: 18px;
+      background: linear-gradient(90deg, #f472b6, #38bdf8);
+      box-shadow: 0 0 10px rgba(236, 72, 153, 0.75);
+    }
+    .b2-runner.p2 {
+      bottom: 4px;
+      transform: translate(-50%, 0);
+      background: linear-gradient(90deg, #c084fc, #4ade80);
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.75);
+    }
+    .b2-tug-wrap {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #a855f7, #4ade80);
+      overflow: visible;
+    }
+    .b2-tug-p1 {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px 0 0 999px;
+      background: linear-gradient(90deg, #ec4899, #38bdf8);
+      transition: width 0.14s ease-out;
+    }
+    .b2-tug-spark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      border-radius: 999px;
+      background: #fef08a;
+      box-shadow: 0 0 12px #facc15, 0 0 4px #fff;
+      transition: left 0.14s ease-out;
+      pointer-events: none;
     }
 
     /* ===== RESULT MODAL (結算畫面) ===== */
@@ -655,7 +884,7 @@
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
-        <a href="./admin.html?v=4.3.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
+        <a href="./admin.html?v=4.4.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -675,6 +904,8 @@
           <option value="1">1.0x 正常</option>
           <option value="1.2">1.2x 輕快</option>
           <option value="1.5">1.5x 高速</option>
+          <option value="1.8">1.8x 極速</option>
+          <option value="ramp">🔥 越彈越快（1.0x → 1.8x）</option>
         </select>
 
         <label for="sel-tile-size">琴鍵大小：</label>
@@ -780,6 +1011,58 @@
             <span>準確率：<strong id="yt-1p-acc" style="color:#facc15;">100%</strong></span>
           </div>
         </div>
+        <div id="battle-2p-card" class="battle-2p-card">
+          <div class="b2-top-row">
+            <div id="b2-timer" class="b2-timer">0:00</div>
+            <span id="b2-speed-badge" class="b2-speed-badge">1.0x</span>
+          </div>
+          <div id="b2-overtake" class="b2-overtake">⚡ 反超 OVERTAKE!</div>
+          <div class="b2-scores">
+            <div id="b2-box-p1" class="b2-pbox p1">
+              <div class="b2-phead">
+                <span style="color:#f472b6;">1P</span>
+                <span id="b2-p1-crown"></span>
+              </div>
+              <div id="b2-p1-score" class="b2-pscore" style="color:#38bdf8;">0</div>
+              <div class="b2-pmeta">
+                <span id="b2-p1-combo">0 連</span>
+                <span id="b2-p1-acc">100%</span>
+              </div>
+            </div>
+            <div id="b2-box-p2" class="b2-pbox p2">
+              <div class="b2-phead">
+                <span style="color:#4ade80;">2P</span>
+                <span id="b2-p2-crown"></span>
+              </div>
+              <div id="b2-p2-score" class="b2-pscore" style="color:#4ade80;">0</div>
+              <div class="b2-pmeta">
+                <span id="b2-p2-combo">0 連</span>
+                <span id="b2-p2-acc">100%</span>
+              </div>
+            </div>
+          </div>
+          <div id="b2-diff" class="b2-diff">勢均力敵！</div>
+          <div class="b2-race-wrap">
+            <div class="b2-race-head">
+              <span>🎵 音浪爬頭賽道</span>
+              <span id="b2-prog-pct">0%</span>
+            </div>
+            <div class="b2-track">
+              <div id="b2-tick-intro" class="b2-tick intro"></div>
+              <div class="b2-tick" style="left:50%;"></div>
+              <div class="b2-tick" style="left:75%;"></div>
+              <div class="b2-tick finish"></div>
+              <div class="b2-rail r1"></div>
+              <div class="b2-rail r2"></div>
+              <div id="b2-run-p1" class="b2-runner p1" style="left:6%;">1P</div>
+              <div id="b2-run-p2" class="b2-runner p2" style="left:6%;">2P</div>
+            </div>
+          </div>
+          <div class="b2-tug-wrap">
+            <div id="b2-tug-p1" class="b2-tug-p1"></div>
+            <div id="b2-tug-spark" class="b2-tug-spark"></div>
+          </div>
+        </div>
       </aside>
     </div>
   </div>
@@ -871,14 +1154,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=4.3.0"></script>
-  <script src="./js/config-guard.js?v=4.3.0"></script>
-  <script src="./js/network.js?v=4.3.0"></script>
-  <script src="./js/controller.js?v=4.3.0"></script>
-  <script src="./js/youtube-sync.js?v=4.3.0"></script>
-  <script src="./js/charts.js?v=4.3.0"></script>
-  <script src="./js/audio-engine.js?v=4.3.0"></script>
-  <script src="./js/host.js?v=4.3.0"></script>
+  <script src="./config.js?v=4.4.0"></script>
+  <script src="./js/config-guard.js?v=4.4.0"></script>
+  <script src="./js/network.js?v=4.4.0"></script>
+  <script src="./js/controller.js?v=4.4.0"></script>
+  <script src="./js/youtube-sync.js?v=4.4.0"></script>
+  <script src="./js/charts.js?v=4.4.0"></script>
+  <script src="./js/audio-engine.js?v=4.4.0"></script>
+  <script src="./js/host.js?v=4.4.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -1014,7 +1297,29 @@
       const vsWrapEl = document.getElementById("stage-vs-wrap");
       const vsBarP1 = document.getElementById("vs-bar-p1");
       const vsDiffLabel = document.getElementById("vs-diff-label");
+      const b2TimerEl = document.getElementById("b2-timer");
+      const b2SpeedBadgeEl = document.getElementById("b2-speed-badge");
+      const b2OvertakeEl = document.getElementById("b2-overtake");
+      const b2BoxP1 = document.getElementById("b2-box-p1");
+      const b2BoxP2 = document.getElementById("b2-box-p2");
+      const b2P1Crown = document.getElementById("b2-p1-crown");
+      const b2P2Crown = document.getElementById("b2-p2-crown");
+      const b2P1Score = document.getElementById("b2-p1-score");
+      const b2P2Score = document.getElementById("b2-p2-score");
+      const b2P1Combo = document.getElementById("b2-p1-combo");
+      const b2P2Combo = document.getElementById("b2-p2-combo");
+      const b2P1Acc = document.getElementById("b2-p1-acc");
+      const b2P2Acc = document.getElementById("b2-p2-acc");
+      const b2DiffEl = document.getElementById("b2-diff");
+      const b2ProgPctEl = document.getElementById("b2-prog-pct");
+      const b2TickIntroEl = document.getElementById("b2-tick-intro");
+      const b2RunP1 = document.getElementById("b2-run-p1");
+      const b2RunP2 = document.getElementById("b2-run-p2");
+      const b2TugP1 = document.getElementById("b2-tug-p1");
+      const b2TugSpark = document.getElementById("b2-tug-spark");
       let ytClock = null;
+      let lastLeader = 0;
+      let overtakeHideAt = 0;
 
       activeGameEngine = PianoHostGame.createGameEngine({
         canvas: document.getElementById("game-canvas"),
@@ -1024,7 +1329,10 @@
         },
         onHudUpdate(info) {
           progressFill.style.width = `${Math.round(info.progress * 100)}%`;
-          remainTimeEl.textContent = `剩餘 ${formatSec(info.remainingSec)} / ${formatSec(info.totalSec)}`;
+          const speedTag = info.speedMode === "ramp" && info.currentSpeedMul
+            ? ` · 🔥 ${info.currentSpeedMul.toFixed(2)}x`
+            : "";
+          remainTimeEl.textContent = `剩餘 ${formatSec(info.remainingSec)} / ${formatSec(info.totalSec)}${speedTag}`;
           if (info.mode === "1p") {
             yt1pScoreEl.textContent = String(info.p1Score);
             yt1pComboEl.textContent = String(info.p1Combo || 0);
@@ -1041,6 +1349,67 @@
             } else {
               vsDiffLabel.textContent = "平手！";
             }
+
+            // 2P Center Neon Battle Dashboard
+            b2TimerEl.textContent = formatSec(info.remainingSec);
+            b2TimerEl.classList.toggle("urgent", info.remainingSec > 0 && info.remainingSec <= 10);
+
+            if (info.inWarmup) {
+              b2SpeedBadgeEl.textContent = "🎯 熱身中";
+              b2SpeedBadgeEl.className = "b2-speed-badge warmup";
+            } else if (info.speedMode === "ramp") {
+              b2SpeedBadgeEl.textContent = `🔥 ${(info.currentSpeedMul || 1).toFixed(2)}x`;
+              b2SpeedBadgeEl.className = "b2-speed-badge ramp";
+            } else {
+              b2SpeedBadgeEl.textContent = `${(info.currentSpeedMul || 1).toFixed(1)}x`;
+              b2SpeedBadgeEl.className = "b2-speed-badge";
+            }
+
+            const curLeader = info.diff > 0 ? 1 : info.diff < 0 ? 2 : 0;
+            const nowPerf = performance.now();
+            if (curLeader !== 0 && lastLeader !== 0 && curLeader !== lastLeader) {
+              b2OvertakeEl.textContent = `⚡ ${curLeader}P 反超 OVERTAKE!`;
+              b2OvertakeEl.classList.add("show");
+              overtakeHideAt = nowPerf + 1800;
+            }
+            if (curLeader !== 0) lastLeader = curLeader;
+            if (overtakeHideAt > 0 && nowPerf >= overtakeHideAt) {
+              b2OvertakeEl.classList.remove("show");
+              overtakeHideAt = 0;
+            }
+
+            b2BoxP1.classList.toggle("leading", curLeader === 1);
+            b2BoxP2.classList.toggle("leading", curLeader === 2);
+            b2P1Crown.textContent = curLeader === 1 ? "👑" : "";
+            b2P2Crown.textContent = curLeader === 2 ? "👑" : "";
+            b2P1Score.textContent = String(info.p1Score);
+            b2P2Score.textContent = String(info.p2Score);
+            b2P1Combo.textContent = `${info.p1Combo || 0} 連`;
+            b2P2Combo.textContent = `${info.p2Combo || 0} 連`;
+            b2P1Acc.textContent = `${info.p1Accuracy !== undefined ? info.p1Accuracy : 100}%`;
+            b2P2Acc.textContent = `${info.p2Accuracy !== undefined ? info.p2Accuracy : 100}%`;
+            b2DiffEl.textContent = info.diff > 0
+              ? `1P 領先 +${info.diff} 分`
+              : info.diff < 0
+                ? `2P 領先 +${Math.abs(info.diff)} 分`
+                : "勢均力敵！";
+
+            const progPct = Math.round(info.progress * 100);
+            b2ProgPctEl.textContent = `${progPct}%`;
+            if (info.introRatio > 0) {
+              b2TickIntroEl.style.display = "block";
+              b2TickIntroEl.style.left = `${Math.max(4, Math.min(90, info.introRatio * 100))}%`;
+            } else {
+              b2TickIntroEl.style.display = "none";
+            }
+            const basePos = 6 + info.progress * 84;
+            const leadShift = Math.max(-7, Math.min(7, info.diff / 220));
+            const p1Pos = Math.max(6, Math.min(93, basePos + leadShift));
+            const p2Pos = Math.max(6, Math.min(93, basePos - leadShift));
+            b2RunP1.style.left = `${p1Pos.toFixed(1)}%`;
+            b2RunP2.style.left = `${p2Pos.toFixed(1)}%`;
+            b2TugP1.style.width = `${p1Pct}%`;
+            b2TugSpark.style.left = `${p1Pct}%`;
           }
         },
         onFinish(results) {
@@ -1104,12 +1473,19 @@
       function launchGame() {
         const mode = document.getElementById("sel-mode").value;
         const song = PianoCharts.getById(selSong.value);
-        const speedMul = Number(document.getElementById("sel-speed").value);
+        const rawSpeed = document.getElementById("sel-speed").value;
+        const speedMode = rawSpeed === "ramp" ? "ramp" : "fixed";
+        const rampStartMul = ConfigGuard.getConfig("GAME.RAMP_START_MUL");
+        const rampEndMul = ConfigGuard.getConfig("GAME.RAMP_END_MUL");
+        const speedMul = speedMode === "ramp" ? rampStartMul : Number(rawSpeed);
         const tileHeight = Number(selTile.value);
         const countdownMs = ConfigGuard.getConfig("GAME.COUNTDOWN_MS");
         const isYT = song.source === "youtube";
+        const speedLabel = speedMode === "ramp"
+          ? `🔥 越彈越快 (${rampStartMul.toFixed(1)}x→${rampEndMul.toFixed(1)}x)`
+          : `${speedMul}x`;
 
-        stageSongTitle.textContent = `${isYT ? "🎬 " : ""}${song.title} · ${mode === "2p" ? "雙人對戰" : "單人模式"} · ${speedMul}x`;
+        stageSongTitle.textContent = `${isYT ? "🎬 " : ""}${song.title} · ${mode === "2p" ? "雙人對戰" : "單人模式"} · ${speedLabel}`;
         remainTimeEl.textContent = `剩餘 ${formatSec(Math.ceil(song.durationMs / 1000))}`;
         vsWrapEl.style.display = mode === "2p" ? "flex" : "none";
         vsBarP1.style.width = "50%";
@@ -1118,28 +1494,55 @@
         resultModal.style.display = "none";
         stageEl.style.display = "flex";
 
-        stageBodyEl.classList.remove("yt-1p", "yt-2p");
+        lastLeader = 0;
+        overtakeHideAt = 0;
+        b2OvertakeEl.classList.remove("show");
+        b2TimerEl.classList.remove("urgent");
+        b2TimerEl.textContent = formatSec(Math.ceil(song.durationMs / 1000));
+        b2P1Score.textContent = "0";
+        b2P2Score.textContent = "0";
+        b2P1Combo.textContent = "0 連";
+        b2P2Combo.textContent = "0 連";
+        b2P1Acc.textContent = "100%";
+        b2P2Acc.textContent = "100%";
+        b2P1Crown.textContent = "";
+        b2P2Crown.textContent = "";
+        b2BoxP1.classList.remove("leading");
+        b2BoxP2.classList.remove("leading");
+        b2DiffEl.textContent = "勢均力敵！";
+        b2ProgPctEl.textContent = "0%";
+        b2RunP1.style.left = "6%";
+        b2RunP2.style.left = "6%";
+        b2TugP1.style.width = "50%";
+        b2TugSpark.style.left = "50%";
+
+        stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p");
+        const centerReserveW = mode === "2p" ? 332 : 0;
         if (isYT) {
           stageBodyEl.classList.add(mode === "2p" ? "yt-2p" : "yt-1p");
           yt1pCardEl.style.display = mode === "1p" ? "flex" : "none";
           const clock = ensureYouTubeClock();
+          const ytPlaybackRate = speedMode === "ramp" ? 1.0 : speedMul;
           activeGameEngine.start({
             mode,
             song,
             speedMul,
+            speedMode,
             tileHeight,
             clock,
-            centerReserveW: mode === "2p" ? 324 : 0,
+            centerReserveW,
             onSyncBroadcast(songMs, paused) {
               if (hostSession) {
                 hostSession.broadcastGameEvent({ t: "game_sync", songMs: Math.round(songMs), paused });
               }
             }
           });
-          clock.startVideo({ youtubeId: song.youtubeId, offsetMs: song.offsetMs || 0, playbackRate: speedMul });
+          clock.startVideo({ youtubeId: song.youtubeId, offsetMs: song.offsetMs || 0, playbackRate: ytPlaybackRate });
         } else {
           if (ytClock) ytClock.stop();
-          activeGameEngine.start({ mode, song, speedMul, tileHeight });
+          yt1pCardEl.style.display = "none";
+          if (mode === "2p") stageBodyEl.classList.add("battle-2p");
+          activeGameEngine.start({ mode, song, speedMul, speedMode, tileHeight, centerReserveW });
         }
 
         if (hostSession) {
@@ -1149,6 +1552,7 @@
             t: "game_start",
             songId: song.id,
             speedMul,
+            speedMode,
             tileHeight,
             countdownMs: effectiveCountdown,
             introEndMs,
@@ -1163,7 +1567,7 @@
       function backToHostLobby() {
         activeGameEngine.stop();
         if (ytClock) ytClock.stop();
-        stageBodyEl.classList.remove("yt-1p", "yt-2p");
+        stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p");
         if (hostSession) hostSession.broadcastGameEvent({ t: "game_stop" });
         resultModal.style.display = "none";
         stageEl.style.display = "none";
@@ -1365,6 +1769,7 @@
             activeControllerUI.startFallingPreview({
               song,
               speedMul: msg.speedMul,
+              speedMode: msg.speedMode,
               tileHeight: msg.tileHeight,
               countdownMs: msg.countdownMs,
               introEndMs: msg.introEndMs,
@@ -1627,6 +2032,8 @@
         "GAME.SCORE_PERFECT",
         "GAME.SCORE_GREAT",
         "GAME.SCORE_HOLD_COMPLETE",
+        "GAME.RAMP_START_MUL",
+        "GAME.RAMP_END_MUL",
         "GAME.KEY_BINDINGS_P1",
         "GAME.KEY_BINDINGS_P2",
         "YOUTUBE.SYNC_INTERVAL_MS",

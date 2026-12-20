@@ -120,6 +120,8 @@
     const previewFreqs = ConfigGuard.getConfig("CONTROLLER.PREVIEW_FREQS");
     const baseApproachMs = ConfigGuard.getConfig("GAME.APPROACH_TIME_MS");
     const defaultTileHeight = ConfigGuard.getConfig("GAME.DEFAULT_TILE_HEIGHT");
+    const rampStartMul = ConfigGuard.getConfig("GAME.RAMP_START_MUL");
+    const rampEndMul = ConfigGuard.getConfig("GAME.RAMP_END_MUL");
 
     let sfxMode = "piano"; // "piano" | "click" | "off"
     let previewEnabled = true;
@@ -132,6 +134,7 @@
     let previewSong = null;
     let previewStartPerfMs = 0;
     let previewSpeedMul = 1.0;
+    let previewSpeedMode = "fixed";
     let previewTileH = defaultTileHeight;
     let previewIsYouTube = false;
     let previewPaused = false;
@@ -256,7 +259,13 @@
       const h = previewCanvas.height / dpr;
       const laneW = w / laneCount;
       const hitY = h - 6;
-      const approachMs = baseApproachMs / previewSpeedMul;
+      let curSpeedMul = previewSpeedMul;
+      if (previewSpeedMode === "ramp" && previewSong) {
+        const span = Math.max(1000, previewSong.durationMs - previewIntroEndMs);
+        const prog = Math.max(0, Math.min(1, (songMs - previewIntroEndMs) / span));
+        curSpeedMul = rampStartMul + (rampEndMul - rampStartMul) * prog;
+      }
+      const approachMs = baseApproachMs / curSpeedMul;
       const pxPerMs = hitY / approachMs;
       const scaledShortH = Math.max(36, Math.round(previewTileH * 0.52));
 
@@ -372,6 +381,7 @@
       if (!previewCanvas || !previewCtx || !opts.song) return;
       previewSong = opts.song;
       previewSpeedMul = opts.speedMul || 1.0;
+      previewSpeedMode = opts.speedMode === "ramp" ? "ramp" : "fixed";
       previewTileH = opts.tileHeight || defaultTileHeight;
       previewIsYouTube = Boolean(opts.isYouTube);
       previewPaused = Boolean(opts.paused);
