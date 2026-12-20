@@ -1,4 +1,6 @@
 (function () {
+  const WEBRTC_FALLBACK_MS = 3500;
+
   function tsNow() {
     const d = new Date();
     const pad = (n, w) => String(n).padStart(w, "0");
@@ -92,8 +94,11 @@
         pc: null,
         dc: null,
         signalRef: null,
+        fbRef: null,
+        transport: "none", // "webrtc" | "firebase" | "none"
         connected: false,
         lastSeen: 0,
+        lastKeySeq: 0,
         pingPending: new Map(),
         rttSamples: [],
         oneWayMs: null,
@@ -107,6 +112,10 @@
 
     function emitDebug(slot) {
       if (!callbacks.onDebug) return;
+      if (slot.transport === "firebase") {
+        callbacks.onDebug(slot.player, `通道: Firebase 備援 | 延遲: ${slot.oneWayMs || "--"} ms`);
+        return;
+      }
       const ice = slot.pc ? slot.pc.iceConnectionState : "idle";
       const sig = slot.pc ? slot.pc.signalingState : "idle";
       callbacks.onDebug(
@@ -119,6 +128,10 @@
       if (slot.signalRef) {
         slot.signalRef.off();
         slot.signalRef = null;
+      }
+      if (slot.fbRef) {
+        slot.fbRef.off();
+        slot.fbRef = null;
       }
       if (slot.dc) {
         slot.dc.onopen = null;
@@ -137,7 +150,9 @@
       }
       const wasConnected = slot.connected;
       slot.connected = false;
+      slot.transport = "none";
       slot.clientId = null;
+      slot.lastKeySeq = 0;
       slot.remoteDescSet = false;
       slot.pendingCandidates = [];
       slot.sentCands = 0;
@@ -167,7 +182,7 @@
         slot.connected &&
         slot.clientId &&
         slot.clientId !== incomingId &&
-        now - slot.lastSeen < 3500;
+        now - slot.lastSeen < 4500;
 
       if (isActiveOther) {
         log(player, `JOIN_REJECTED occupied by ${slot.clientId}`);
@@ -186,9 +201,85 @@
       }
 
       const signalRef = roomRef.child(`slots/p${player}/signal/${incomingId}`);
+      const fbRef = roomRef.child(`slots/p${player}/fb/${incomingId}`);
       slot.signalRef = signalRef;
-      await signalRef.remove();
+      slot.fbRef = fbRef;
+      await Promise.all([signalRef.remove(), fbRef.remove()]);
 
+      // Listen for Firebase fallback activation (e.g., Android blocked by macOS mDNS)
+      fbRef.child("status").on("value", (snap) => {
+        const st = snap.val();
+        if (!st || slot.clientId !== incomingId) return;
+        if (st.mode === "leave") {
+          log(player, "FB_PLAYER_LEFT_VOLUNTARILY");
+          teardownSlot(slot, true, "等待掃碼");
+          return;
+        }
+        if (st.mode === "firebase" && slot.transport !== "webrtc") {
+          if (slot.transport !== "firebase") {
+            // Stop WebRTC attempt cleanly
+            if (slot.pc) {
+              slot.pc.onicecandidate = null;
+              slot.pc.oniceconnectionstatechange = null;
+              slot.pc.onsignalingstatechange = null;
+              slot.pc.onicegatheringstatechange = null;
+              try { slot.pc.close(); } catch (_) {}
+              slot.pc = null;
+            }
+            slot.transport = "firebase";
+            slot.connected = true;
+            slot.lastSeen = Date.now();
+            slot.connType = "Firebase 即時備援";
+            setSlotStateInDb(player, "occupied");
+            log(player, "FB_FALLBACK_ACTIVE");
+            if (callbacks.onStatus) {
+              callbacks.onStatus(player, "connected", "已連線（備援）");
+            }
+            emitDebug(slot);
+            runLatencyProbe(player);
+          }
+        }
+      });
+
+      fbRef.child("hb").on("value", (snap) => {
+        if (snap.val() && slot.transport === "firebase") {
+          slot.lastSeen = Date.now();
+        }
+      });
+
+      fbRef.child("key").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || slot.transport !== "firebase") return;
+        if (msg.seq <= slot.lastKeySeq) return;
+        slot.lastKeySeq = msg.seq;
+        slot.lastSeen = Date.now();
+        if (callbacks.onKey) callbacks.onKey(player, msg.k, msg.s);
+      });
+
+      fbRef.child("pong").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || slot.transport !== "firebase") return;
+        const sentAt = slot.pingPending.get(msg.id);
+        if (sentAt !== undefined) {
+          slot.pingPending.delete(msg.id);
+          const rtt = performance.now() - sentAt;
+          slot.rttSamples.push(rtt);
+          if (slot.rttSamples.length >= 5) {
+            const avgRtt =
+              slot.rttSamples.reduce((a, b) => a + b, 0) / slot.rttSamples.length;
+            slot.oneWayMs = Math.max(1, Math.round(avgRtt / 2));
+            slot.connType = "Firebase 即時備援";
+            log(player, `FB_LATENCY oneWay=${slot.oneWayMs}ms rtt=${Math.round(avgRtt)}ms`);
+            emitDebug(slot);
+            if (callbacks.onLatency) {
+              callbacks.onLatency(player, slot.oneWayMs, Math.round(avgRtt), slot.connType);
+            }
+            fbRef.child("lat").set({ oneWay: slot.oneWayMs, connType: slot.connType });
+          }
+        }
+      });
+
+      // Primary: WebRTC DataChannel (LAN P2P)
       const pc = new RTCPeerConnection({ iceServers });
       slot.pc = pc;
       emitDebug(slot);
@@ -200,6 +291,7 @@
       slot.dc = dc;
 
       dc.onopen = () => {
+        slot.transport = "webrtc";
         slot.connected = true;
         slot.lastSeen = Date.now();
         setSlotStateInDb(player, "occupied");
@@ -213,7 +305,7 @@
 
       dc.onclose = () => {
         log(player, "DC_CLOSE");
-        if (slot.dc === dc) {
+        if (slot.dc === dc && slot.transport === "webrtc") {
           teardownSlot(slot, true, "已斷線（可重整手機重連）");
         }
       };
@@ -279,7 +371,7 @@
         log(player, `ICE_STATE=${pc.iceConnectionState}`);
         emitDebug(slot);
         const st = pc.iceConnectionState;
-        if (st === "failed" || st === "closed") {
+        if ((st === "failed" || st === "closed") && slot.transport === "webrtc") {
           if (slot.pc === pc) {
             teardownSlot(slot, true, "已斷線（可重整手機重連）");
           }
@@ -324,9 +416,6 @@
           }
         } catch (err) {
           log(player, `REMOTE_DESC_ERR ${err.message}`);
-          if (callbacks.onStatus) {
-            callbacks.onStatus(player, "disconnected", `握手錯誤：${err.message}`);
-          }
         }
       });
 
@@ -341,24 +430,32 @@
         });
       } catch (err) {
         log(player, `OFFER_ERR ${err.message}`);
-        if (callbacks.onStatus) {
-          callbacks.onStatus(player, "disconnected", `建立 Offer 失敗：${err.message}`);
-        }
       }
     }
 
     function runLatencyProbe(player) {
       const slot = slots[player];
-      if (!slot.dc || slot.dc.readyState !== "open") return;
       slot.rttSamples = [];
       slot.pingPending.clear();
-      for (let i = 0; i < 5; i++) {
-        setTimeout(() => {
-          if (!slot.dc || slot.dc.readyState !== "open") return;
-          const id = `${Date.now()}_${i}`;
-          slot.pingPending.set(id, performance.now());
-          slot.dc.send(JSON.stringify({ t: "ping", id }));
-        }, i * 80);
+
+      if (slot.transport === "webrtc" && slot.dc && slot.dc.readyState === "open") {
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() => {
+            if (!slot.dc || slot.dc.readyState !== "open") return;
+            const id = `${Date.now()}_${i}`;
+            slot.pingPending.set(id, performance.now());
+            slot.dc.send(JSON.stringify({ t: "ping", id }));
+          }, i * 80);
+        }
+      } else if (slot.transport === "firebase" && slot.fbRef) {
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() => {
+            if (slot.transport !== "firebase" || !slot.fbRef) return;
+            const id = `${Date.now()}_${i}`;
+            slot.pingPending.set(id, performance.now());
+            slot.fbRef.child("ping").set({ id, ts: Date.now() });
+          }, i * 160);
+        }
       }
     }
 
@@ -366,7 +463,8 @@
       const now = Date.now();
       [1, 2].forEach((p) => {
         const slot = slots[p];
-        if (slot.connected && now - slot.lastSeen > 3500) {
+        const timeoutMs = slot.transport === "firebase" ? 5000 : 3500;
+        if (slot.connected && now - slot.lastSeen > timeoutMs) {
           log(p, "HEARTBEAT_TIMEOUT");
           teardownSlot(slot, true, "已斷線（可重整手機重連）");
         }
@@ -410,12 +508,16 @@
     const roomRef = db.ref(`${roomsPath}/${roomId}`);
     const slotBase = roomRef.child(`slots/p${player}`);
     const signalRef = slotBase.child(`signal/${clientId}`);
+    const fbRef = slotBase.child(`fb/${clientId}`);
     const rejectRef = slotBase.child(`reject/${clientId}`);
 
     let pc = null;
     let dc = null;
     let hbTimer = null;
+    let fallbackTimer = null;
     let destroyed = false;
+    let transport = "none"; // "webrtc" | "firebase" | "none"
+    let keySeq = 0;
     let remoteDescSet = false;
     let pendingCandidates = [];
     let sentCands = 0;
@@ -429,6 +531,10 @@
 
     function emitDebug() {
       if (!callbacks.onDebug) return;
+      if (transport === "firebase") {
+        callbacks.onDebug("通道: Firebase 即時備援（已自動繞過 mDNS/NAT 阻隔）");
+        return;
+      }
       const ice = pc ? pc.iceConnectionState : "idle";
       const sig = pc ? pc.signalingState : "idle";
       callbacks.onDebug(`ICE: ${ice} | SIG: ${sig} | 候選送/收: ${sentCands}/${recvCands}`);
@@ -439,7 +545,12 @@
         clearInterval(hbTimer);
         hbTimer = null;
       }
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
       signalRef.off();
+      fbRef.off();
       rejectRef.off();
       if (dc) {
         dc.onopen = null;
@@ -457,11 +568,53 @@
         try { pc.close(); } catch (_) {}
         pc = null;
       }
+      transport = "none";
       remoteDescSet = false;
       pendingCandidates = [];
       sentCands = 0;
       recvCands = 0;
       emitDebug();
+    }
+
+    function activateFirebaseFallback(reason) {
+      if (destroyed || transport === "webrtc" || transport === "firebase") return;
+      log(`WEBRTC_FALLBACK_TO_FIREBASE reason=${reason}`);
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      if (pc) {
+        pc.onicecandidate = null;
+        pc.ondatachannel = null;
+        pc.oniceconnectionstatechange = null;
+        pc.onsignalingstatechange = null;
+        pc.onicegatheringstatechange = null;
+        try { pc.close(); } catch (_) {}
+        pc = null;
+      }
+      transport = "firebase";
+      emitDebug();
+      if (callbacks.onStatus) callbacks.onStatus("connected", "已連線（備援）");
+
+      fbRef.child("ping").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || transport !== "firebase") return;
+        fbRef.child("pong").set({ id: msg.id, ts: Date.now() });
+      });
+
+      fbRef.child("lat").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || transport !== "firebase") return;
+        log(`FB_LATENCY oneWay=${msg.oneWay}ms type=${msg.connType}`);
+        if (callbacks.onLatency) callbacks.onLatency(msg.oneWay, msg.connType);
+      });
+
+      fbRef.child("status").set({ mode: "firebase", clientId, ts: Date.now() });
+      hbTimer = setInterval(() => {
+        if (transport === "firebase") {
+          fbRef.child("hb").set(Date.now());
+        }
+      }, 1500);
     }
 
     async function connect() {
@@ -491,7 +644,7 @@
 
       signalRef.child("hostCandidates").on("child_added", async (cSnap) => {
         const cand = cSnap.val();
-        if (!cand) return;
+        if (!cand || transport === "firebase") return;
         recvCands += 1;
         const summary = extractCandSummary(cand.candidate);
         emitDebug();
@@ -510,8 +663,13 @@
 
       signalRef.child("offer").on("value", async (snap) => {
         const offer = snap.val();
-        if (!offer || pc) return;
+        if (!offer || pc || transport === "firebase") return;
         log("OFFER_RECEIVED");
+
+        // Start 3.5s auto-fallback watchdog in case mDNS / NAT blocks LAN P2P
+        fallbackTimer = setTimeout(() => {
+          activateFirebaseFallback("ice_timeout_3500ms");
+        }, WEBRTC_FALLBACK_MS);
 
         pc = new RTCPeerConnection({ iceServers });
         emitDebug();
@@ -540,7 +698,9 @@
           const st = pc ? pc.iceConnectionState : "closed";
           log(`ICE_STATE=${st}`);
           emitDebug();
-          if (st === "failed" || st === "closed") {
+          if (st === "failed" && transport === "none") {
+            activateFirebaseFallback("ice_failed");
+          } else if ((st === "failed" || st === "closed") && transport === "webrtc") {
             if (callbacks.onStatus) callbacks.onStatus("disconnected", "已斷線，請按重連");
           }
         };
@@ -548,6 +708,11 @@
         pc.ondatachannel = (ev) => {
           dc = ev.channel;
           dc.onopen = () => {
+            if (fallbackTimer) {
+              clearTimeout(fallbackTimer);
+              fallbackTimer = null;
+            }
+            transport = "webrtc";
             log("DC_OPEN");
             if (callbacks.onStatus) callbacks.onStatus("connected", "已連線");
             emitDebug();
@@ -559,7 +724,9 @@
           };
           dc.onclose = () => {
             log("DC_CLOSE");
-            if (callbacks.onStatus) callbacks.onStatus("disconnected", "已斷線，請按重連");
+            if (transport === "webrtc" && callbacks.onStatus) {
+              callbacks.onStatus("disconnected", "已斷線，請按重連");
+            }
           };
           dc.onmessage = (msgEv) => {
             let msg;
@@ -600,9 +767,7 @@
           });
         } catch (err) {
           log(`HANDSHAKE_ERR ${err.message}`);
-          if (callbacks.onStatus) {
-            callbacks.onStatus("error", `WebRTC 握手失敗：${err.message}`);
-          }
+          activateFirebaseFallback("handshake_err");
         }
       });
 
@@ -617,8 +782,13 @@
 
     return {
       sendKey(lane, state) {
-        if (dc && dc.readyState === "open") {
+        if (transport === "webrtc" && dc && dc.readyState === "open") {
           dc.send(JSON.stringify({ t: "key", k: lane, s: state }));
+          return true;
+        }
+        if (transport === "firebase") {
+          keySeq += 1;
+          fbRef.child("key").set({ k: lane, s: state, seq: keySeq, ts: Date.now() });
           return true;
         }
         return false;
@@ -628,8 +798,10 @@
       },
       leave() {
         log("LEAVING_ROOM");
-        if (dc && dc.readyState === "open") {
+        if (transport === "webrtc" && dc && dc.readyState === "open") {
           try { dc.send(JSON.stringify({ t: "leave" })); } catch (_) {}
+        } else if (transport === "firebase") {
+          fbRef.child("status").set({ mode: "leave", ts: Date.now() });
         }
         destroyed = true;
         cleanup();

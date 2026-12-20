@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v1.2.0",
+  APP_VERSION: "v1.3.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
