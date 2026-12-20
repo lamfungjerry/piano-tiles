@@ -327,10 +327,10 @@
         <!-- Step 2 -->
         <div class="step-box">
           <div class="step-title">
-            <span>Step 2（可選精修）：複製連真實拍點 Prompt 交俾 Gemini</span>
+            <span>Step 2（可選精修）：複製「初稿譜面精修 Prompt」交俾 Gemini</span>
           </div>
           <div class="row">
-            <button id="btn-copy-prompt" class="btn btn-amber" type="button">📋 一鍵複製 Gemini Prompt（已內嵌捉拍時間戳）</button>
+            <button id="btn-copy-prompt" class="btn btn-amber" type="button">📋 一鍵複製 Gemini 精修 Prompt（自動內嵌 Step 3 初稿譜）</button>
             <span id="copy-prompt-msg" style="font-size:12px;color:#4ade80;"></span>
           </div>
           <details>
@@ -366,11 +366,11 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="./config.js?v=4.1.1"></script>
-  <script src="./js/config-guard.js?v=4.1.1"></script>
-  <script src="./js/youtube-sync.js?v=4.1.1"></script>
-  <script src="./js/beat-detector.js?v=4.1.1"></script>
-  <script src="./js/charts.js?v=4.1.1"></script>
+  <script src="./config.js?v=4.1.2"></script>
+  <script src="./js/config-guard.js?v=4.1.2"></script>
+  <script src="./js/youtube-sync.js?v=4.1.2"></script>
+  <script src="./js/beat-detector.js?v=4.1.2"></script>
+  <script src="./js/charts.js?v=4.1.2"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -459,7 +459,32 @@
       let adminYtClock = null;
       let tabCapture = null;
       let lastCapturedOnsets = [];
+      let lastAutoChart = null;
       let currentSongsMap = {};
+
+      function ensureAdminYtClock() {
+        if (adminYtClock) return adminYtClock;
+        adminYtClock = PianoYouTube.createYouTubeClock({
+          containerId: "admin-yt-player",
+          onStateChange(st) {
+            if (st === "playing") {
+              const dur = Math.round(adminYtClock.getDurationSec());
+              if (dur >= 15) {
+                inpDuration.value = String(dur);
+                refreshPromptPreview();
+              }
+            } else if (st === "ended" && tabCapture && tabCapture.isActive()) {
+              tabCapture.stopCapture("影片播放完畢，自動完成捉拍");
+            }
+          },
+          onError(msg) {
+            ytIdBadge.textContent = "影片錯誤";
+            ytIdBadge.className = "badge b-err";
+            detectInfo.textContent = msg;
+          }
+        });
+        return adminYtClock;
+      }
 
       function refreshPromptPreview() {
         const ytId = PianoYouTube.extractYouTubeId(inpUrl.value) || "";
@@ -473,7 +498,8 @@
           durationSec: Number(inpDuration.value) || 180,
           difficulty: inpDiff.value,
           laneCount,
-          detectedOnsets: lastCapturedOnsets
+          detectedOnsets: lastCapturedOnsets,
+          draftChart: lastAutoChart || validatedSong
         });
         promptPreview.value = prompt;
         return prompt;
@@ -513,9 +539,10 @@
           difficulty: inpDiff.value,
           laneCount
         });
+        lastAutoChart = autoChart;
         inpJson.value = JSON.stringify(autoChart, null, 2);
         validateJsonBox();
-        detectInfo.textContent = `🎉 全曲自動捉拍完成！捉到 ${onsets.length} 個真實鼓點（估算 BPM ${est.bpm}），已自動生成 ${autoChart.notes.length} 粒音符填入 Step 3！可直接按「儲存並上架」，或用 Step 2 複製連拍點 Prompt 俾 Gemini 精修。`;
+        detectInfo.textContent = `🎉 全曲自動捉拍完成！捉到 ${onsets.length} 個真實鼓點（估算 BPM ${est.bpm}），已自動生成 ${autoChart.notes.length} 粒音符填入 Step 3！可直接上架，或用 Step 2 一鍵複製「初稿精修 Prompt」交俾 Gemini 優化手感。`;
         refreshPromptPreview();
       }
 
@@ -527,14 +554,19 @@
           detectInfo.textContent = "請先貼上 YouTube 連結並按「載入影片」";
           return;
         }
+        ytIdBadge.textContent = `ID: ${ytId}`;
+        ytIdBadge.className = "badge b-ok";
         lastCapturedOnsets = [];
-        if (!adminYtClock) loadYouTubePreview();
-        adminYtClock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: 1.0 });
+        lastAutoChart = null;
+
+        if (adminYtClock) {
+          adminYtClock.stop();
+        }
 
         if (!tabCapture) {
           tabCapture = PianoBeatDetector.createTabAudioCapture({
             getSongTimeMs: () => (adminYtClock ? adminYtClock.getSongTimeMs() : 0),
-            isSongPlaying: () => (adminYtClock ? adminYtClock.isPlaying() : true),
+            isSongPlaying: () => (adminYtClock ? adminYtClock.isPlaying() : false),
             onProgress(info) {
               audioLevelBar.style.width = `${info.level}%`;
               const bpmStr = info.est && info.est.bpm > 0 ? `｜即時估算 ${info.est.bpm} BPM` : "";
@@ -554,7 +586,14 @@
 
         btnAutoCapture.disabled = true;
         btnStopCapture.disabled = false;
-        tabCapture.startCapture().catch((err) => {
+        detectBadge.textContent = "等待授權";
+        detectBadge.className = "badge b-conn";
+        detectInfo.textContent = "請喺 Chrome 彈窗確認「此分頁」並開啟「同時分享分頁音訊」，授權成功後會自動由 0 秒開播捉拍...";
+
+        tabCapture.startCapture().then(() => {
+          const clock = ensureAdminYtClock();
+          clock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: 1.0 });
+        }).catch((err) => {
           btnAutoCapture.disabled = false;
           btnStopCapture.disabled = true;
           detectBadge.textContent = "授權失敗";
@@ -572,29 +611,8 @@
         }
         ytIdBadge.textContent = `ID: ${ytId}`;
         ytIdBadge.className = "badge b-ok";
-
-        if (!adminYtClock) {
-          adminYtClock = PianoYouTube.createYouTubeClock({
-            containerId: "admin-yt-player",
-            onStateChange(st) {
-              if (st === "playing") {
-                const dur = Math.round(adminYtClock.getDurationSec());
-                if (dur >= 15) {
-                  inpDuration.value = String(dur);
-                  refreshPromptPreview();
-                }
-              } else if (st === "ended" && tabCapture && tabCapture.isActive()) {
-                tabCapture.stopCapture("影片播放完畢，自動完成捉拍");
-              }
-            },
-            onError(msg) {
-              ytIdBadge.textContent = "影片錯誤";
-              ytIdBadge.className = "badge b-err";
-              detectInfo.textContent = msg;
-            }
-          });
-        }
-        adminYtClock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: 1.0 });
+        const clock = ensureAdminYtClock();
+        clock.startVideo({ youtubeId: ytId, offsetMs: 0, playbackRate: 1.0 });
         refreshPromptPreview();
       }
 
@@ -637,6 +655,7 @@
         editingSongId = null;
         validatedSong = null;
         lastCapturedOnsets = [];
+        lastAutoChart = null;
         editorModeTitle.textContent = "新增 YouTube 歌曲";
         inpUrl.value = "";
         inpTitle.value = "";

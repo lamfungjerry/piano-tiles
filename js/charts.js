@@ -370,6 +370,48 @@
       diff === "Hard" ? "挑戰高難度：副歌高潮加入半拍連打與雙押（同時間 2 軌），長按配合長音" :
       "標準街機：主歌穩健跟拍，副歌適度加密並加入少量長按藍條，偶爾雙押";
 
+    const draftNotes = opts.draftChart && Array.isArray(opts.draftChart.notes) && opts.draftChart.notes.length > 0
+      ? opts.draftChart.notes.map((n) => ({ t: Math.round(n.t), lane: n.lane, dur: n.dur || 0 }))
+      : null;
+
+    if (draftNotes) {
+      const draftPayload = JSON.stringify({
+        title: opts.title || opts.draftChart.title || "歌曲名稱",
+        artist: opts.artist || opts.draftChart.artist || "",
+        difficulty: diff,
+        youtubeUrl: opts.youtubeUrl || opts.draftChart.youtubeUrl || ("https://www.youtube.com/watch?v=" + (opts.youtubeId || "")),
+        youtubeId: opts.youtubeId || opts.draftChart.youtubeId || "",
+        bpm,
+        offsetMs,
+        durationMs: durationSec * 1000,
+        notes: draftNotes
+      });
+
+      return [
+        "你係一位專業嘅 4 軌節奏遊戲（《鋼琴塊兒》風格）譜面精修師。",
+        "以下係透過真實音訊波形自動捉拍生成嘅「初稿譜面 JSON」——入面每一粒音符嘅時間戳 `t`（毫秒）已經對準原曲真實鼓點，但 `lane` 軌道編排同 `dur` 長按仲偏機械。",
+        "請你幫我**保留原有真實拍點時間軸**，並將呢份初稿精修成好玩、有主歌/副歌起伏同順手階梯手感嘅成品譜面 JSON。",
+        "",
+        "【歌曲資訊】",
+        `- YouTube 連結：${opts.youtubeUrl || "(未提供)"}`,
+        `- YouTube ID：${opts.youtubeId || "(請保留原 ID)"}`,
+        `- 歌名：${opts.title || "(請根據影片補全正式歌名)"}`,
+        `- 歌手：${opts.artist || "(請根據影片補全歌手)"}`,
+        `- 參考 BPM：${bpm}（每拍約 ${Math.round(60000 / bpm)} ms）`,
+        `- 影片總長度：約 ${durationSec} 秒`,
+        `- 目標難度：${diff}（${diffRule}）`,
+        "",
+        "【精修硬性規則（極重要）】",
+        "1. **鎖定真實時間戳 `t`**：請直接使用初稿 `notes` 嘅 `t` 時間點，**唔好隨意漂移、整體平移或自己另作一套時間軸**；只可以刪除過密雜音點，或者喺明顯副歌強拍位加入同 `t` 雙押（同時間 2 軌）。",
+        `2. **優化鍵位流動性**：重新編排每粒音符嘅 \`lane\`（0 至 ${laneCount - 1}），多用左右順階梯（如 0→1→2→3）同雙手交替手感，避免同一條軌連續出現超過 2 次。`,
+        "3. **強化長按與起伏**：喺主歌保持輕鬆、副歌加密，並喺長音／空檔明顯位置加上長按藍條（`dur` 設為 600 至 1600 毫秒，且唔好同下一粒同軌音符重疊）。",
+        "4. **完整輸出全曲**：必須覆蓋由頭到尾整首歌，唔好中途截斷；只輸出純 JSON（唔好加任何解釋文字），可直接被 `JSON.parse()` 解析。",
+        "",
+        `【自動捉拍初稿 JSON（共 ${draftNotes.length} 粒音符，請在此基礎上精修）】`,
+        draftPayload
+      ].join("\n");
+    }
+
     const sampleJson = JSON.stringify({
       title: opts.title || "歌曲名稱",
       artist: opts.artist || "歌手名稱",

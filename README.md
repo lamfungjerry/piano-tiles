@@ -41,6 +41,10 @@ piano-tiles/
       ".read": true,
       ".write": true
     },
+    "piano_tiles_songs": {
+      ".read": true,
+      ".write": true
+    },
     "piano_tiles_leaderboard": {
       ".read": true,
       ".write": true
