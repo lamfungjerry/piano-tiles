@@ -73,8 +73,22 @@
         pingPending: new Map(),
         rttSamples: [],
         oneWayMs: null,
-        connType: "-"
+        connType: "-",
+        remoteDescSet: false,
+        pendingCandidates: [],
+        sentCands: 0,
+        recvCands: 0
       };
+    }
+
+    function emitDebug(slot) {
+      if (!callbacks.onDebug) return;
+      const ice = slot.pc ? slot.pc.iceConnectionState : "idle";
+      const sig = slot.pc ? slot.pc.signalingState : "idle";
+      callbacks.onDebug(
+        slot.player,
+        `ICE: ${ice} | SIG: ${sig} | 候選送/收: ${slot.sentCands}/${slot.recvCands}`
+      );
     }
 
     function teardownSlot(slot, notifyDisconnect) {
@@ -92,14 +106,20 @@
       if (slot.pc) {
         slot.pc.onicecandidate = null;
         slot.pc.oniceconnectionstatechange = null;
+        slot.pc.onsignalingstatechange = null;
         try { slot.pc.close(); } catch (_) {}
         slot.pc = null;
       }
       const wasConnected = slot.connected;
       slot.connected = false;
       slot.clientId = null;
+      slot.remoteDescSet = false;
+      slot.pendingCandidates = [];
+      slot.sentCands = 0;
+      slot.recvCands = 0;
       slot.pingPending.clear();
       slot.rttSamples = [];
+      emitDebug(slot);
       if (notifyDisconnect && wasConnected && callbacks.onStatus) {
         callbacks.onStatus(slot.player, "disconnected", "已斷線（可重整手機重連）");
       }
@@ -111,7 +131,6 @@
       const incomingId = joinData.clientId;
       const now = Date.now();
 
-      // Prevent 3rd phone from kicking an active player
       const isActiveOther =
         slot.connected &&
         slot.clientId &&
@@ -139,6 +158,7 @@
 
       const pc = new RTCPeerConnection({ iceServers });
       slot.pc = pc;
+      emitDebug(slot);
 
       const dc = pc.createDataChannel("input", {
         ordered: false,
@@ -152,6 +172,7 @@
         if (callbacks.onStatus) {
           callbacks.onStatus(player, "connected", "已連線");
         }
+        emitDebug(slot);
         runLatencyProbe(player);
       };
 
@@ -196,43 +217,77 @@
 
       pc.onicecandidate = (ev) => {
         if (ev.candidate) {
+          slot.sentCands += 1;
+          emitDebug(slot);
           signalRef.child("hostCandidates").push(ev.candidate.toJSON());
         }
       };
 
+      pc.onsignalingstatechange = () => emitDebug(slot);
+
       pc.oniceconnectionstatechange = () => {
+        emitDebug(slot);
         const st = pc.iceConnectionState;
-        if (st === "failed" || st === "closed" || st === "disconnected") {
+        if (st === "failed" || st === "closed") {
           if (slot.pc === pc) {
             teardownSlot(slot, true);
           }
         }
       };
 
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await signalRef.child("offer").set({
-        type: offer.type,
-        sdp: offer.sdp
+      // Queue ICE candidates until remote description is applied
+      signalRef.child("clientCandidates").on("child_added", async (snap) => {
+        const cand = snap.val();
+        if (!cand || slot.pc !== pc) return;
+        slot.recvCands += 1;
+        emitDebug(slot);
+        if (!slot.remoteDescSet) {
+          slot.pendingCandidates.push(cand);
+          return;
+        }
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (err) {
+          console.warn("Host addIceCandidate warn:", err);
+        }
       });
 
       signalRef.child("answer").on("value", async (snap) => {
         const ans = snap.val();
-        if (!ans || !slot.pc || slot.pc.currentRemoteDescription) return;
+        if (!ans || slot.pc !== pc || slot.remoteDescSet) return;
         try {
-          await slot.pc.setRemoteDescription(new RTCSessionDescription(ans));
+          await pc.setRemoteDescription(new RTCSessionDescription(ans));
+          slot.remoteDescSet = true;
+          emitDebug(slot);
+          while (slot.pendingCandidates.length > 0) {
+            const c = slot.pendingCandidates.shift();
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(c));
+            } catch (err) {
+              console.warn("Host flush candidate warn:", err);
+            }
+          }
         } catch (err) {
           console.error("Host setRemoteDescription error:", err);
+          if (callbacks.onStatus) {
+            callbacks.onStatus(player, "disconnected", `握手錯誤：${err.message}`);
+          }
         }
       });
 
-      signalRef.child("clientCandidates").on("child_added", async (snap) => {
-        const cand = snap.val();
-        if (!cand || !slot.pc) return;
-        try {
-          await slot.pc.addIceCandidate(new RTCIceCandidate(cand));
-        } catch (_) {}
-      });
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        emitDebug(slot);
+        await signalRef.child("offer").set({
+          type: offer.type,
+          sdp: offer.sdp
+        });
+      } catch (err) {
+        if (callbacks.onStatus) {
+          callbacks.onStatus(player, "disconnected", `建立 Offer 失敗：${err.message}`);
+        }
+      }
     }
 
     function runLatencyProbe(player) {
@@ -250,7 +305,6 @@
       }
     }
 
-    // Heartbeat watchdog
     const watchdogTimer = setInterval(() => {
       const now = Date.now();
       [1, 2].forEach((p) => {
@@ -261,7 +315,6 @@
       });
     }, 1000);
 
-    // Initialize room node in Firebase
     roomRef.set({
       createdAt: Date.now()
     });
@@ -300,6 +353,17 @@
     let dc = null;
     let hbTimer = null;
     let destroyed = false;
+    let remoteDescSet = false;
+    let pendingCandidates = [];
+    let sentCands = 0;
+    let recvCands = 0;
+
+    function emitDebug() {
+      if (!callbacks.onDebug) return;
+      const ice = pc ? pc.iceConnectionState : "idle";
+      const sig = pc ? pc.signalingState : "idle";
+      callbacks.onDebug(`ICE: ${ice} | SIG: ${sig} | 候選送/收: ${sentCands}/${recvCands}`);
+    }
 
     function cleanup() {
       if (hbTimer) {
@@ -319,9 +383,15 @@
         pc.onicecandidate = null;
         pc.ondatachannel = null;
         pc.oniceconnectionstatechange = null;
+        pc.onsignalingstatechange = null;
         try { pc.close(); } catch (_) {}
         pc = null;
       }
+      remoteDescSet = false;
+      pendingCandidates = [];
+      sentCands = 0;
+      recvCands = 0;
+      emitDebug();
     }
 
     async function connect() {
@@ -346,22 +416,44 @@
         }
       });
 
+      signalRef.child("hostCandidates").on("child_added", async (cSnap) => {
+        const cand = cSnap.val();
+        if (!cand) return;
+        recvCands += 1;
+        emitDebug();
+        if (!pc || !remoteDescSet) {
+          pendingCandidates.push(cand);
+          return;
+        }
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (err) {
+          console.warn("Controller addIceCandidate warn:", err);
+        }
+      });
+
       signalRef.child("offer").on("value", async (snap) => {
         const offer = snap.val();
         if (!offer || pc) return;
 
         pc = new RTCPeerConnection({ iceServers });
+        emitDebug();
 
         pc.onicecandidate = (ev) => {
           if (ev.candidate) {
+            sentCands += 1;
+            emitDebug();
             signalRef.child("clientCandidates").push(ev.candidate.toJSON());
           }
         };
 
+        pc.onsignalingstatechange = () => emitDebug();
+
         pc.oniceconnectionstatechange = () => {
+          emitDebug();
           const st = pc ? pc.iceConnectionState : "closed";
-          if (st === "failed" || st === "closed" || st === "disconnected") {
-            if (callbacks.onStatus) callbacks.onStatus("disconnected", "已斷線，請按重新連線");
+          if (st === "failed" || st === "closed") {
+            if (callbacks.onStatus) callbacks.onStatus("disconnected", "已斷線，請按重連");
           }
         };
 
@@ -369,6 +461,7 @@
           dc = ev.channel;
           dc.onopen = () => {
             if (callbacks.onStatus) callbacks.onStatus("connected", "已連線");
+            emitDebug();
             hbTimer = setInterval(() => {
               if (dc && dc.readyState === "open") {
                 dc.send(JSON.stringify({ t: "hb", ts: Date.now() }));
@@ -376,7 +469,7 @@
             }, 1000);
           };
           dc.onclose = () => {
-            if (callbacks.onStatus) callbacks.onStatus("disconnected", "已斷線，請按重新連線");
+            if (callbacks.onStatus) callbacks.onStatus("disconnected", "已斷線，請按重連");
           };
           dc.onmessage = (msgEv) => {
             let msg;
@@ -391,21 +484,32 @@
           };
         };
 
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await signalRef.child("answer").set({
-          type: answer.type,
-          sdp: answer.sdp
-        });
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(offer));
+          remoteDescSet = true;
+          emitDebug();
 
-        signalRef.child("hostCandidates").on("child_added", async (cSnap) => {
-          const cand = cSnap.val();
-          if (!cand || !pc) return;
-          try {
-            await pc.addIceCandidate(new RTCIceCandidate(cand));
-          } catch (_) {}
-        });
+          while (pendingCandidates.length > 0) {
+            const c = pendingCandidates.shift();
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(c));
+            } catch (err) {
+              console.warn("Controller flush candidate warn:", err);
+            }
+          }
+
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          emitDebug();
+          await signalRef.child("answer").set({
+            type: answer.type,
+            sdp: answer.sdp
+          });
+        } catch (err) {
+          if (callbacks.onStatus) {
+            callbacks.onStatus("error", `WebRTC 握手失敗：${err.message}`);
+          }
+        }
       });
 
       await slotBase.child("join").set({
