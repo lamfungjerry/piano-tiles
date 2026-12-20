@@ -8,8 +8,11 @@
     if (!audioCtx) {
       audioCtx = new AudioCtx();
     }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume();
+    if (audioCtx.state && audioCtx.state !== "running" && audioCtx.resume) {
+      try {
+        const p = audioCtx.resume();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (_) {}
     }
     try {
       const buf = audioCtx.createBuffer(1, 1, 22050);
@@ -21,11 +24,8 @@
     return true;
   }
 
-  function playKeyTone(freq) {
+  function triggerOscTone(freq) {
     if (!audioCtx) return;
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume();
-    }
     try {
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
@@ -42,6 +42,20 @@
       osc.start(now);
       osc.stop(now + 0.15);
     } catch (_) {}
+  }
+
+  function playKeyTone(freq) {
+    if (!ensureAudioUnlocked() || !audioCtx) return;
+    if (audioCtx.state && audioCtx.state !== "running" && audioCtx.resume) {
+      try {
+        const p = audioCtx.resume();
+        if (p && typeof p.then === "function") {
+          p.then(() => triggerOscTone(freq)).catch(() => {});
+          return;
+        }
+      } catch (_) {}
+    }
+    triggerOscTone(freq);
   }
 
   function createControllerUI(options) {

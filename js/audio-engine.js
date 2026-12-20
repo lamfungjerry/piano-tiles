@@ -12,7 +12,12 @@
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     if (!ctx) ctx = new AudioCtx();
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state && ctx.state !== "running" && ctx.resume) {
+      try {
+        const p = ctx.resume();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (_) {}
+    }
     return ctx;
   }
 
@@ -228,7 +233,9 @@
 
   function setMuted(flag) {
     muted = Boolean(flag);
-    if (muted) stopBackingTrack();
+    if (!muted) {
+      unlock();
+    }
     return muted;
   }
 
