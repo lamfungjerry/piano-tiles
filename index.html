@@ -51,20 +51,6 @@
       box-shadow: 0 4px 18px rgba(37, 99, 235, 0.4);
     }
     .btn-primary:hover { filter: brightness(1.1); }
-    .btn-ready {
-      background: #2563eb;
-      color: #fff;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: 800;
-      border-radius: 10px;
-      border: 0;
-      cursor: pointer;
-    }
-    .btn-ready.is-ready {
-      background: #16a34a;
-      box-shadow: 0 0 18px rgba(34, 197, 94, 0.55);
-    }
     .btn-lock.is-locked {
       background: #d97706;
       color: #fff;
@@ -79,7 +65,6 @@
     .b-conn { background: #b45309; color: #fff; }
     .b-ok { background: #15803d; color: #fff; }
     .b-err { background: #b91c1c; color: #fff; }
-    .b-ready { background: #0284c7; color: #fff; }
 
     /* ===== HOST VIEW (電腦端大廳) ===== */
     #host-view {
@@ -465,19 +450,7 @@
       gap: 6px;
       flex-wrap: wrap;
     }
-    .ctrl-ready-strip {
-      padding: 8px 12px;
-      background: #0b1220;
-      border-bottom: 1px solid #1e293b;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .ctrl-ready-hint {
-      font-size: 12px;
-      color: #94a3b8;
-    }
+
     #ctrl-view.locked .ctrl-collapsible {
       display: none;
     }
@@ -555,69 +528,80 @@
     #lobby-view {
       display: none;
       min-height: 100%;
-      padding: 24px 16px;
+      padding: 16px;
       align-items: center;
       justify-content: center;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .lobby-card {
       width: 100%;
-      max-width: 420px;
+      max-width: 400px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 16px;
-      padding: 22px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 12px;
     }
     .lobby-card h1 {
       margin: 0;
-      font-size: 19px;
+      font-size: 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
-    .lobby-input-row {
-      display: block;
-      width: 100%;
+    .lobby-digits {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
     }
-    .lobby-input {
-      display: block;
-      width: 100%;
-      min-width: 0;
-      padding: 14px 12px;
-      border-radius: 10px;
-      border: 1px solid #475569;
+    .lobby-digit {
+      height: 58px;
+      border-radius: 12px;
+      border: 2px solid #475569;
       background: #0f172a;
-      color: #f8fafc;
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: 8px;
-      text-align: center;
+      color: #38bdf8;
+      font-size: 30px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lobby-digit.filled {
+      border-color: #38bdf8;
+    }
+    .lobby-digit.active {
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
     }
     .lobby-msg {
       font-size: 13px;
       color: #cbd5e1;
-      min-height: 20px;
+      min-height: 18px;
+      text-align: center;
     }
     .slot-pick-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
+      gap: 10px;
     }
     .slot-btn {
-      padding: 18px 12px;
+      padding: 14px 10px;
       border-radius: 12px;
       border: 2px solid #334155;
       background: #0f172a;
       color: #f8fafc;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
+      touch-action: manipulation;
     }
     .slot-btn.open {
       border-color: #22c55e;
@@ -628,6 +612,33 @@
       cursor: not-allowed;
       border-color: #475569;
       background: #1e293b;
+    }
+    .numpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .numpad-btn {
+      height: 54px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 22px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.04s, background 0.06s;
+    }
+    .numpad-btn:active {
+      transform: scale(0.95);
+      background: #334155;
+    }
+    .numpad-btn.fn {
+      font-size: 15px;
+      background: #334155;
+      color: #e2e8f0;
     }
   </style>
 </head>
@@ -644,7 +655,7 @@
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
-        <a href="./admin.html?v=4.1.2" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
+        <a href="./admin.html?v=4.2.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -682,7 +693,6 @@
         <div class="card-top">
           <h2>1P 手掣（左）</h2>
           <div class="card-badges">
-            <span id="p1-ready" class="badge b-wait">未準備</span>
             <span id="p1-status" class="badge b-wait">等待掃碼</span>
           </div>
         </div>
@@ -703,7 +713,6 @@
         <div class="card-top">
           <h2>2P 手掣（右）</h2>
           <div class="card-badges">
-            <span id="p2-ready" class="badge b-wait">未準備</span>
             <span id="p2-status" class="badge b-wait">等待掃碼</span>
           </div>
         </div>
@@ -805,11 +814,6 @@
       </div>
     </div>
 
-    <div class="ctrl-ready-strip">
-      <span id="ctrl-ready-hint" class="ctrl-ready-hint">點按 READY 解鎖手機音效；開局時上方會同步顯示下落琴鍵</span>
-      <button id="btn-ready" class="btn-ready" type="button">READY 準備</button>
-    </div>
-
     <div id="ctrl-debug" class="ctrl-collapsible" style="padding:4px 16px;font-size:11px;color:#94a3b8;background:#0f172a;border-bottom:1px solid #1e293b;">ICE: idle</div>
     <details class="ctrl-collapsible" style="background:#0f172a;border-bottom:1px solid #1e293b;padding:4px 16px;">
       <summary style="cursor:pointer;font-size:11px;color:#64748b;">連線診斷 Log（出錯時點開複製）</summary>
@@ -823,17 +827,20 @@
     <div id="ctrl-keys" class="ctrl-keys"></div>
   </div>
 
-  <!-- 手機手動輸入房號 / 揀 1P 或 2P 大廳 -->
+  <!-- 手機手動輸入房號 / 揀 1P 或 2P 大廳（內建數字鍵盤，不彈系統鍵盤） -->
   <div id="lobby-view">
     <div class="lobby-card">
       <h1>
         <span>加入遊戲房間</span>
         <span class="ver-tag js-ver-tag"></span>
       </h1>
-      <div class="lobby-input-row">
-        <input id="lobby-room-input" class="lobby-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入 4 位房號" autocomplete="off" />
+      <div id="lobby-digits" class="lobby-digits">
+        <div class="lobby-digit" data-pos="0"></div>
+        <div class="lobby-digit" data-pos="1"></div>
+        <div class="lobby-digit" data-pos="2"></div>
+        <div class="lobby-digit" data-pos="3"></div>
       </div>
-      <div id="lobby-msg" class="lobby-msg">請輸入電腦畫面上嘅 4 位房號</div>
+      <div id="lobby-msg" class="lobby-msg">請用下方數字鍵輸入電腦畫面上嘅 4 位房號</div>
       <div class="slot-pick-grid">
         <button id="btn-pick-p1" class="slot-btn" type="button" disabled>
           <span>加入 1P（左）</span>
@@ -844,20 +851,34 @@
           <span id="pick-p2-state" style="font-size:12px;opacity:0.85;">等待輸入</span>
         </button>
       </div>
+      <div id="lobby-numpad" class="numpad-grid">
+        <button class="numpad-btn" type="button" data-key="1">1</button>
+        <button class="numpad-btn" type="button" data-key="2">2</button>
+        <button class="numpad-btn" type="button" data-key="3">3</button>
+        <button class="numpad-btn" type="button" data-key="4">4</button>
+        <button class="numpad-btn" type="button" data-key="5">5</button>
+        <button class="numpad-btn" type="button" data-key="6">6</button>
+        <button class="numpad-btn" type="button" data-key="7">7</button>
+        <button class="numpad-btn" type="button" data-key="8">8</button>
+        <button class="numpad-btn" type="button" data-key="9">9</button>
+        <button class="numpad-btn fn" type="button" data-key="clear">清空</button>
+        <button class="numpad-btn" type="button" data-key="0">0</button>
+        <button class="numpad-btn fn" type="button" data-key="back">⌫</button>
+      </div>
     </div>
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=4.1.2"></script>
-  <script src="./js/config-guard.js?v=4.1.2"></script>
-  <script src="./js/network.js?v=4.1.2"></script>
-  <script src="./js/controller.js?v=4.1.2"></script>
-  <script src="./js/youtube-sync.js?v=4.1.2"></script>
-  <script src="./js/charts.js?v=4.1.2"></script>
-  <script src="./js/audio-engine.js?v=4.1.2"></script>
-  <script src="./js/host.js?v=4.1.2"></script>
+  <script src="./config.js?v=4.2.0"></script>
+  <script src="./js/config-guard.js?v=4.2.0"></script>
+  <script src="./js/network.js?v=4.2.0"></script>
+  <script src="./js/controller.js?v=4.2.0"></script>
+  <script src="./js/youtube-sync.js?v=4.2.0"></script>
+  <script src="./js/charts.js?v=4.2.0"></script>
+  <script src="./js/audio-engine.js?v=4.2.0"></script>
+  <script src="./js/host.js?v=4.2.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -1183,12 +1204,6 @@
         }
       });
 
-      function setReadyBadge(p, isReady) {
-        const el = document.getElementById(`p${p}-ready`);
-        el.textContent = isReady ? "READY ✓" : "未準備";
-        el.className = isReady ? "badge b-ready" : "badge b-wait";
-      }
-
       function initRoom() {
         if (hostSession) hostSession.destroy();
         const roomId = PianoNetwork.randomRoomCode();
@@ -1200,7 +1215,6 @@
           document.getElementById(`p${p}-count`).textContent = "0";
           document.getElementById(`p${p}-lat`).textContent = "-- ms";
           document.getElementById(`p${p}-type`).textContent = "-";
-          setReadyBadge(p, false);
           const st = document.getElementById(`p${p}-status`);
           st.textContent = "等待掃碼";
           st.className = "badge b-wait";
@@ -1224,9 +1238,6 @@
               state === "connected" ? "badge b-ok" :
               state === "connecting" ? "badge b-conn" :
               state === "disconnected" ? "badge b-err" : "badge b-wait";
-          },
-          onReady(p, isReady) {
-            setReadyBadge(p, isReady);
           },
           onLatency(p, oneWayMs, rttMs, connType) {
             document.getElementById(`p${p}-lat`).textContent = `${oneWayMs} ms`;
@@ -1256,6 +1267,15 @@
           }
         });
       }
+
+      const cleanupHostOnExit = () => {
+        if (hostSession) {
+          hostSession.destroy();
+          hostSession = null;
+        }
+      };
+      window.addEventListener("pagehide", cleanupHostOnExit);
+      window.addEventListener("beforeunload", cleanupHostOnExit);
 
       document.getElementById("btn-new-room").addEventListener("click", initRoom);
       document.getElementById("btn-start-game").addEventListener("click", launchGame);
@@ -1304,8 +1324,6 @@
       const latEl = document.getElementById("ctrl-lat");
       const keysWrap = document.getElementById("ctrl-keys");
       const previewCanvas = document.getElementById("ctrl-preview-canvas");
-      const btnReady = document.getElementById("btn-ready");
-      const readyHint = document.getElementById("ctrl-ready-hint");
       const btnPreview = document.getElementById("btn-preview");
       const btnSfx = document.getElementById("btn-sfx");
       const btnLock = document.getElementById("btn-lock");
@@ -1316,18 +1334,20 @@
 
       const controller = PianoNetwork.joinAsController(db, roomId, player, {
         onStatus(state, text) {
-          statusEl.textContent = text;
+          statusEl.textContent = state === "host_closed" ? "主機已關閉" : text;
           statusEl.className =
             state === "connected" ? "badge b-ok" :
             state === "connecting" ? "badge b-conn" : "badge b-err";
-          if (state === "occupied" || state === "error") {
+          if (state === "occupied" || state === "error" || state === "host_closed") {
             bannerEl.textContent = text;
             bannerEl.style.display = "block";
+            if (state === "host_closed" && activeControllerUI) {
+              activeControllerUI.releaseAllKeys();
+              activeControllerUI.setLocked(false);
+              syncLockUI();
+            }
           } else {
             bannerEl.style.display = "none";
-          }
-          if (state === "connected" && activeControllerUI && activeControllerUI.isReady()) {
-            controller.sendReady(true);
           }
         },
         onLatency(oneWayMs, connType) {
@@ -1375,15 +1395,6 @@
       });
       activeControllerUI = ui;
 
-      function syncReadyUI() {
-        const ready = ui.isReady();
-        btnReady.classList.toggle("is-ready", ready);
-        btnReady.textContent = ready ? "已就緒 READY ✓" : "READY 準備";
-        readyHint.textContent = ready
-          ? "已解鎖按鍵音效並通知主機，隨時可以開始！"
-          : "點按 READY 解鎖手機音效；開局時上方會同步顯示下落琴鍵";
-      }
-
       function syncPreviewUI() {
         btnPreview.textContent = ui.isPreviewEnabled() ? "下落: 開" : "下落: 關";
       }
@@ -1401,18 +1412,9 @@
         btnLeave.disabled = locked;
       }
 
-      syncReadyUI();
       syncPreviewUI();
       syncSfxUI();
       syncLockUI();
-
-      btnReady.onclick = () => {
-        const next = !ui.isReady();
-        ui.setReady(next);
-        if (next) ui.unlockAudio();
-        controller.sendReady(next);
-        syncReadyUI();
-      };
 
       btnPreview.onclick = () => {
         ui.setPreviewEnabled(!ui.isPreviewEnabled());
@@ -1445,7 +1447,7 @@
         url.searchParams.delete("p");
         url.searchParams.set("mode", "lobby");
         window.history.replaceState({}, "", url.toString());
-        openLobby(db, laneCount, roomId);
+        openLobby(db, laneCount, "");
       };
 
       document.getElementById("btn-ctrl-copy-log").onclick = () => {
@@ -1454,21 +1456,37 @@
       };
     }
 
+    let lobbyKeyHandler = null;
+
     function openLobby(db, laneCount, initialRoom) {
       if (stopLobbyWatch) {
         stopLobbyWatch();
         stopLobbyWatch = null;
       }
+      if (lobbyKeyHandler) {
+        window.removeEventListener("keydown", lobbyKeyHandler);
+        lobbyKeyHandler = null;
+      }
       showOnlyView("lobby-view");
 
-      const inputEl = document.getElementById("lobby-room-input");
+      const digitEls = Array.from(document.querySelectorAll("#lobby-digits .lobby-digit"));
+      const numpadEl = document.getElementById("lobby-numpad");
       const msgEl = document.getElementById("lobby-msg");
       const btnP1 = document.getElementById("btn-pick-p1");
       const btnP2 = document.getElementById("btn-pick-p2");
       const stP1 = document.getElementById("pick-p1-state");
       const stP2 = document.getElementById("pick-p2-state");
 
-      inputEl.value = initialRoom || "";
+      let roomCode = (initialRoom || "").replace(/\D/g, "").slice(0, 4);
+
+      function renderDigits() {
+        digitEls.forEach((el, idx) => {
+          const ch = roomCode[idx] || "";
+          el.textContent = ch;
+          el.classList.toggle("filled", Boolean(ch));
+          el.classList.toggle("active", idx === roomCode.length);
+        });
+      }
 
       function resetSlots(text) {
         btnP1.disabled = true;
@@ -1488,7 +1506,7 @@
         resetSlots("查詢中");
 
         stopLobbyWatch = PianoNetwork.watchRoomSlots(db, code, (info) => {
-          if (inputEl.value.trim() !== code) return;
+          if (roomCode !== code) return;
           if (!info.exists) {
             msgEl.textContent = `找不到房間 ${code}，請核對電腦畫面上嘅房號`;
             resetSlots("房間不存在");
@@ -1508,45 +1526,72 @@
         });
       }
 
-      function handleRoomInput() {
-        const cleaned = inputEl.value.replace(/\D/g, "").slice(0, 4);
-        if (inputEl.value !== cleaned) inputEl.value = cleaned;
-
+      function syncRoomCode() {
+        renderDigits();
         if (stopLobbyWatch) {
           stopLobbyWatch();
           stopLobbyWatch = null;
         }
-
-        if (cleaned.length < 4) {
-          msgEl.textContent = cleaned.length === 0
-            ? "請輸入電腦畫面上嘅 4 位房號"
-            : `請輸入 4 位數字房號（仲差 ${4 - cleaned.length} 位）`;
+        if (roomCode.length < 4) {
+          msgEl.textContent = roomCode.length === 0
+            ? "請用下方數字鍵輸入電腦畫面上嘅 4 位房號"
+            : `請輸入 4 位數字房號（仲差 ${4 - roomCode.length} 位）`;
           resetSlots("等待輸入");
           return;
         }
-        checkRoom(cleaned);
+        checkRoom(roomCode);
+      }
+
+      function handlePadKey(key) {
+        if (key === "clear") {
+          roomCode = "";
+        } else if (key === "back") {
+          roomCode = roomCode.slice(0, -1);
+        } else if (/^\d$/.test(key)) {
+          if (roomCode.length >= 4) {
+            roomCode = key;
+          } else {
+            roomCode += key;
+          }
+        }
+        syncRoomCode();
       }
 
       function joinSelected(player) {
-        const code = inputEl.value.trim();
-        if (!/^\d{4}$/.test(code)) return;
+        if (!/^\d{4}$/.test(roomCode)) return;
         if (stopLobbyWatch) {
           stopLobbyWatch();
           stopLobbyWatch = null;
         }
+        if (lobbyKeyHandler) {
+          window.removeEventListener("keydown", lobbyKeyHandler);
+          lobbyKeyHandler = null;
+        }
         const url = new URL(window.location.href);
         url.searchParams.delete("mode");
-        url.searchParams.set("room", code);
+        url.searchParams.set("room", roomCode);
         url.searchParams.set("p", String(player));
         window.history.replaceState({}, "", url.toString());
-        startController(db, code, player, laneCount);
+        startController(db, roomCode, player, laneCount);
       }
 
-      inputEl.oninput = handleRoomInput;
+      numpadEl.onclick = (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest(".numpad-btn") : null;
+        if (!btn) return;
+        handlePadKey(btn.dataset.key);
+      };
+      lobbyKeyHandler = (e) => {
+        if (document.getElementById("lobby-view").style.display !== "flex") return;
+        if (/^\d$/.test(e.key)) handlePadKey(e.key);
+        else if (e.key === "Backspace") handlePadKey("back");
+        else if (e.key === "Escape") handlePadKey("clear");
+      };
+      window.addEventListener("keydown", lobbyKeyHandler);
+
       btnP1.onclick = () => joinSelected(1);
       btnP2.onclick = () => joinSelected(2);
 
-      handleRoomInput();
+      syncRoomCode();
     }
 
     (function bootApp() {

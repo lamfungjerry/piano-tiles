@@ -1,12 +1,18 @@
 (function () {
   const LANE_COLORS = ["#ec4899", "#facc15", "#a855f7", "#4ade80"];
   let audioCtx = null;
+  let clickBuffer = null;
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
 
   function ensureAudioUnlocked() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return false;
     if (!audioCtx) {
       audioCtx = new AudioCtx();
+      clickBuffer = null;
     }
     if (audioCtx.state && audioCtx.state !== "running" && audioCtx.resume) {
       try {
@@ -24,7 +30,7 @@
     return true;
   }
 
-  function triggerOscTone(freq) {
+  function triggerPianoTone(freq) {
     if (!audioCtx) return;
     try {
       const now = audioCtx.currentTime;
@@ -35,12 +41,12 @@
 
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.exponentialRampToValueAtTime(0.22, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start(now);
-      osc.stop(now + 0.15);
+      osc.stop(now + 0.2);
     } catch (_) {}
   }
 
@@ -50,48 +56,59 @@
       try {
         const p = audioCtx.resume();
         if (p && typeof p.then === "function") {
-          p.then(() => triggerOscTone(freq)).catch(() => {});
+          p.then(() => triggerPianoTone(freq)).catch(() => {});
           return;
         }
       } catch (_) {}
     }
-    triggerOscTone(freq);
+    triggerPianoTone(freq);
   }
 
-  function triggerPercussionTick(lane) {
+  // Unpitched soft mechanical tap (zero tonal pitch so it never clashes with YouTube music)
+  function triggerNeutralTap() {
     if (!audioCtx) return;
     try {
+      const sampleRate = audioCtx.sampleRate || 44100;
+      if (!clickBuffer) {
+        const len = Math.floor(sampleRate * 0.018);
+        clickBuffer = audioCtx.createBuffer(1, len, sampleRate);
+        const data = clickBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const env = Math.pow(1 - i / len, 3.2);
+          data[i] = (Math.random() * 2 - 1) * env * 0.45;
+        }
+      }
       const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
+      const src = audioCtx.createBufferSource();
+      src.buffer = clickBuffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1600, now);
+      filter.Q.setValueAtTime(1.2, now);
+
       const gain = audioCtx.createGain();
-      osc.type = "sine";
-      const baseHz = 920 + (lane % 4) * 140;
-      osc.frequency.setValueAtTime(baseHz, now);
-      osc.frequency.exponentialRampToValueAtTime(260, now + 0.032);
+      gain.gain.setValueAtTime(0.22, now);
 
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.14, now + 0.003);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
-
-      osc.connect(gain);
+      src.connect(filter);
+      filter.connect(gain);
       gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.045);
+      src.start(now);
     } catch (_) {}
   }
 
-  function playPercussionTick(lane) {
+  function playNeutralTap() {
     if (!ensureAudioUnlocked() || !audioCtx) return;
     if (audioCtx.state && audioCtx.state !== "running" && audioCtx.resume) {
       try {
         const p = audioCtx.resume();
         if (p && typeof p.then === "function") {
-          p.then(() => triggerPercussionTick(lane)).catch(() => {});
+          p.then(() => triggerNeutralTap()).catch(() => {});
           return;
         }
       } catch (_) {}
     }
-    triggerPercussionTick(lane);
+    triggerNeutralTap();
   }
 
   function createControllerUI(options) {
@@ -107,7 +124,6 @@
     let sfxEnabled = true;
     let previewEnabled = true;
     let isLocked = false;
-    let isReady = false;
     let destroyed = false;
 
     // Mobile falling-tile preview state
@@ -150,6 +166,23 @@
       return keyEls.indexOf(keyEl);
     }
 
+    function findNearestSongMidi(lane) {
+      if (!previewSong || !Array.isArray(previewSong.notes) || previewIsYouTube) return null;
+      const songMs = previewPaused ? previewPausedAtMs : (performance.now() - previewStartPerfMs);
+      let bestMidi = null;
+      let bestDiff = 380;
+      for (let i = 0; i < previewSong.notes.length; i++) {
+        const n = previewSong.notes[i];
+        if ((n.lane % laneCount) !== lane || typeof n.midi !== "number") continue;
+        const diff = Math.abs(n.t - songMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestMidi = n.midi;
+        }
+      }
+      return bestMidi;
+    }
+
     function pressLane(lane) {
       if (destroyed || lane < 0 || lane >= laneCount) return;
       laneCounts[lane] += 1;
@@ -158,9 +191,13 @@
         if (onKeyChange) onKeyChange(lane, 1);
         if (sfxEnabled) {
           if (previewIsYouTube) {
-            playPercussionTick(lane);
+            playNeutralTap();
           } else {
-            playKeyTone(previewFreqs[lane % previewFreqs.length]);
+            const matchedMidi = findNearestSongMidi(lane);
+            const freq = matchedMidi !== null
+              ? midiToFreq(matchedMidi)
+              : previewFreqs[lane % previewFreqs.length];
+            playKeyTone(freq);
           }
         }
         if (navigator.vibrate && vibrateMs > 0) {
@@ -224,7 +261,6 @@
       previewCtx.fillStyle = "#090f1d";
       previewCtx.fillRect(0, 0, w, h);
 
-      // Lane dividers
       for (let i = 1; i < laneCount; i++) {
         previewCtx.strokeStyle = "rgba(148,163,184,0.16)";
         previewCtx.lineWidth = 1;
@@ -234,7 +270,6 @@
         previewCtx.stroke();
       }
 
-      // Falling tiles synced with host song clock
       const notes = previewSong.notes;
       for (let i = 0; i < notes.length; i++) {
         const n = notes[i];
@@ -256,7 +291,6 @@
         previewCtx.fillRect(lx + 2, Math.min(hitY, headY) - 6, tw - 4, 5);
       }
 
-      // Bottom hit bar right above touch keys
       previewCtx.fillStyle = "#e2e8f0";
       previewCtx.fillRect(0, hitY - 2, w, 4);
 
@@ -389,13 +423,6 @@
     }
 
     return {
-      unlockAudio() {
-        const ok = ensureAudioUnlocked();
-        if (ok && sfxEnabled) {
-          playKeyTone(previewFreqs[0]);
-        }
-        return ok;
-      },
       setSfxEnabled(enabled) {
         sfxEnabled = Boolean(enabled);
         if (sfxEnabled) ensureAudioUnlocked();
@@ -421,14 +448,6 @@
       startFallingPreview,
       syncPreviewTime,
       stopFallingPreview,
-      setReady(ready) {
-        isReady = Boolean(ready);
-        if (isReady) ensureAudioUnlocked();
-        return isReady;
-      },
-      isReady() {
-        return isReady;
-      },
       setLocked(locked) {
         isLocked = Boolean(locked);
         return isLocked;
