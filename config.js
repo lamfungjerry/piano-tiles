@@ -1,4 +1,5 @@
 window.CONFIG = {
+  APP_VERSION: "v1.2.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -15,7 +16,8 @@ window.CONFIG = {
   },
   WEBRTC: {
     ICE_SERVERS: [
-      { urls: "stun:stun.l.google.com:19302" }
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" }
     ]
   },
   STORAGE_PREFIX: "piano_tiles_v1_",

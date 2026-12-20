@@ -5,10 +5,12 @@
     return `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}.${pad(d.getMilliseconds(), 3)}`;
   }
 
-  function extractCandType(candidateStr) {
+  function extractCandSummary(candidateStr) {
     if (!candidateStr) return "end";
-    const m = candidateStr.match(/typ\s+(\w+)/);
-    return m ? m[1] : "unknown";
+    const typ = (candidateStr.match(/typ\s+(\w+)/) || [])[1] || "unknown";
+    const proto = (candidateStr.match(/candidate:\S+\s+\d+\s+(\w+)/) || [])[1] || "?";
+    const isMdns = candidateStr.includes(".local") ? " mdns" : "";
+    return `${proto}/${typ}${isMdns}`;
   }
 
   function randomId(len) {
@@ -79,6 +81,10 @@
       if (callbacks.onLog) callbacks.onLog(player, line);
     }
 
+    function setSlotStateInDb(player, state) {
+      roomRef.child(`slots/p${player}/state`).set(state);
+    }
+
     function createEmptySlot(p) {
       return {
         player: p,
@@ -109,7 +115,7 @@
       );
     }
 
-    function teardownSlot(slot, notifyDisconnect) {
+    function teardownSlot(slot, notifyStatus, statusText) {
       if (slot.signalRef) {
         slot.signalRef.off();
         slot.signalRef = null;
@@ -125,6 +131,7 @@
         slot.pc.onicecandidate = null;
         slot.pc.oniceconnectionstatechange = null;
         slot.pc.onsignalingstatechange = null;
+        slot.pc.onicegatheringstatechange = null;
         try { slot.pc.close(); } catch (_) {}
         slot.pc = null;
       }
@@ -137,10 +144,15 @@
       slot.recvCands = 0;
       slot.pingPending.clear();
       slot.rttSamples = [];
+      setSlotStateInDb(slot.player, "open");
       emitDebug(slot);
-      if (notifyDisconnect && wasConnected && callbacks.onStatus) {
-        log(slot.player, "DISCONNECTED");
-        callbacks.onStatus(slot.player, "disconnected", "已斷線（可重整手機重連）");
+      if (notifyStatus && wasConnected && callbacks.onStatus) {
+        log(slot.player, `SLOT_RELEASED (${statusText || "disconnected"})`);
+        callbacks.onStatus(
+          slot.player,
+          statusText === "等待掃碼" ? "waiting" : "disconnected",
+          statusText || "已斷線（可重整手機重連）"
+        );
       }
     }
 
@@ -190,6 +202,7 @@
       dc.onopen = () => {
         slot.connected = true;
         slot.lastSeen = Date.now();
+        setSlotStateInDb(player, "occupied");
         log(player, "DC_OPEN");
         if (callbacks.onStatus) {
           callbacks.onStatus(player, "connected", "已連線");
@@ -201,7 +214,7 @@
       dc.onclose = () => {
         log(player, "DC_CLOSE");
         if (slot.dc === dc) {
-          teardownSlot(slot, true);
+          teardownSlot(slot, true, "已斷線（可重整手機重連）");
         }
       };
 
@@ -214,6 +227,9 @@
           if (callbacks.onKey) callbacks.onKey(player, msg.k, msg.s);
         } else if (msg.t === "hb") {
           // Heartbeat updates lastSeen
+        } else if (msg.t === "leave") {
+          log(player, "PLAYER_LEFT_VOLUNTARILY");
+          teardownSlot(slot, true, "等待掃碼");
         } else if (msg.t === "pong") {
           const sentAt = slot.pingPending.get(msg.id);
           if (sentAt !== undefined) {
@@ -242,10 +258,16 @@
       pc.onicecandidate = (ev) => {
         if (ev.candidate) {
           slot.sentCands += 1;
-          log(player, `ICE_SENT #${slot.sentCands} typ=${extractCandType(ev.candidate.candidate)}`);
+          log(player, `ICE_SENT #${slot.sentCands} ${extractCandSummary(ev.candidate.candidate)}`);
           emitDebug(slot);
           signalRef.child("hostCandidates").push(ev.candidate.toJSON());
+        } else {
+          log(player, "ICE_GATHER_DONE");
         }
+      };
+
+      pc.onicegatheringstatechange = () => {
+        log(player, `GATHER_STATE=${pc.iceGatheringState}`);
       };
 
       pc.onsignalingstatechange = () => {
@@ -259,7 +281,7 @@
         const st = pc.iceConnectionState;
         if (st === "failed" || st === "closed") {
           if (slot.pc === pc) {
-            teardownSlot(slot, true);
+            teardownSlot(slot, true, "已斷線（可重整手機重連）");
           }
         }
       };
@@ -268,16 +290,16 @@
         const cand = snap.val();
         if (!cand || slot.pc !== pc) return;
         slot.recvCands += 1;
-        const typ = extractCandType(cand.candidate);
+        const summary = extractCandSummary(cand.candidate);
         emitDebug(slot);
         if (!slot.remoteDescSet) {
           slot.pendingCandidates.push(cand);
-          log(player, `ICE_QUEUED #${slot.recvCands} typ=${typ}`);
+          log(player, `ICE_QUEUED #${slot.recvCands} ${summary}`);
           return;
         }
         try {
           await pc.addIceCandidate(new RTCIceCandidate(cand));
-          log(player, `ICE_ADDED #${slot.recvCands} typ=${typ}`);
+          log(player, `ICE_ADDED #${slot.recvCands} ${summary}`);
         } catch (err) {
           log(player, `ICE_ADD_ERR ${err.message}`);
         }
@@ -346,13 +368,17 @@
         const slot = slots[p];
         if (slot.connected && now - slot.lastSeen > 3500) {
           log(p, "HEARTBEAT_TIMEOUT");
-          teardownSlot(slot, true);
+          teardownSlot(slot, true, "已斷線（可重整手機重連）");
         }
       });
     }, 1000);
 
     roomRef.set({
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      slots: {
+        p1: { state: "open" },
+        p2: { state: "open" }
+      }
     });
     roomRef.onDisconnect().remove();
     log(1, `ROOM_READY room=${roomId}`);
@@ -427,6 +453,7 @@
         pc.ondatachannel = null;
         pc.oniceconnectionstatechange = null;
         pc.onsignalingstatechange = null;
+        pc.onicegatheringstatechange = null;
         try { pc.close(); } catch (_) {}
         pc = null;
       }
@@ -440,13 +467,13 @@
     async function connect() {
       cleanup();
       if (destroyed) return;
-      log(`CONNECT_START room=${roomId} clientId=${clientId} ua=${navigator.userAgent.slice(0, 60)}`);
+      log(`CONNECT_START room=${roomId} clientId=${clientId} ua=${navigator.userAgent.slice(0, 70)}`);
       if (callbacks.onStatus) callbacks.onStatus("connecting", "配對連線中...");
 
       const roomSnap = await roomRef.child("createdAt").once("value");
       if (!roomSnap.exists()) {
         log("ROOM_NOT_FOUND");
-        if (callbacks.onStatus) callbacks.onStatus("error", "找不到房間，請重新掃描電腦 QR Code");
+        if (callbacks.onStatus) callbacks.onStatus("error", "找不到房間，請輸入正確房號或重新掃碼");
         return;
       }
 
@@ -457,7 +484,7 @@
           log("SLOT_OCCUPIED");
           cleanup();
           if (callbacks.onStatus) {
-            callbacks.onStatus("occupied", `${player}P 位置已被其他手機佔用`);
+            callbacks.onStatus("occupied", `${player}P 位置已被其他手機佔用，可按「退出換房」揀另一邊`);
           }
         }
       });
@@ -466,16 +493,16 @@
         const cand = cSnap.val();
         if (!cand) return;
         recvCands += 1;
-        const typ = extractCandType(cand.candidate);
+        const summary = extractCandSummary(cand.candidate);
         emitDebug();
         if (!pc || !remoteDescSet) {
           pendingCandidates.push(cand);
-          log(`ICE_QUEUED #${recvCands} typ=${typ}`);
+          log(`ICE_QUEUED #${recvCands} ${summary}`);
           return;
         }
         try {
           await pc.addIceCandidate(new RTCIceCandidate(cand));
-          log(`ICE_ADDED #${recvCands} typ=${typ}`);
+          log(`ICE_ADDED #${recvCands} ${summary}`);
         } catch (err) {
           log(`ICE_ADD_ERR ${err.message}`);
         }
@@ -492,10 +519,16 @@
         pc.onicecandidate = (ev) => {
           if (ev.candidate) {
             sentCands += 1;
-            log(`ICE_SENT #${sentCands} typ=${extractCandType(ev.candidate.candidate)}`);
+            log(`ICE_SENT #${sentCands} ${extractCandSummary(ev.candidate.candidate)}`);
             emitDebug();
             signalRef.child("clientCandidates").push(ev.candidate.toJSON());
+          } else {
+            log("ICE_GATHER_DONE");
           }
+        };
+
+        pc.onicegatheringstatechange = () => {
+          log(`GATHER_STATE=${pc ? pc.iceGatheringState : "null"}`);
         };
 
         pc.onsignalingstatechange = () => {
@@ -593,6 +626,14 @@
       reconnect() {
         connect();
       },
+      leave() {
+        log("LEAVING_ROOM");
+        if (dc && dc.readyState === "open") {
+          try { dc.send(JSON.stringify({ t: "leave" })); } catch (_) {}
+        }
+        destroyed = true;
+        cleanup();
+      },
       destroy() {
         destroyed = true;
         cleanup();
@@ -600,9 +641,28 @@
     };
   }
 
+  function watchRoomSlots(db, roomId, callback) {
+    const roomsPath = ConfigGuard.getConfig("DB_PATHS.ROOMS");
+    const roomRef = db.ref(`${roomsPath}/${roomId}`);
+    const handler = (snap) => {
+      if (!snap.exists()) {
+        callback({ exists: false, p1: "unknown", p2: "unknown" });
+        return;
+      }
+      const val = snap.val() || {};
+      const slots = val.slots || {};
+      const p1State = (slots.p1 && slots.p1.state) || "open";
+      const p2State = (slots.p2 && slots.p2.state) || "open";
+      callback({ exists: true, p1: p1State, p2: p2State });
+    };
+    roomRef.on("value", handler);
+    return () => roomRef.off("value", handler);
+  }
+
   window.PianoNetwork = {
     randomRoomCode,
     createHostSession,
-    joinAsController
+    joinAsController,
+    watchRoomSlots
   };
 })();
