@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v4.4.0",
+  APP_VERSION: "v4.5.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -60,5 +60,16 @@ window.CONFIG = {
   CONTROLLER: {
     VIBRATE_MS: 12,
     PREVIEW_FREQS: [523.25, 587.33, 659.25, 783.99, 880.0]
+  },
+  PROFILE: {
+    AVATAR_SIZE: 128,
+    AVATAR_QUALITY: 0.72,
+    MAX_NAME_LEN: 12,
+    MAX_PROFILES: 10,
+    PRESET_AVATARS: ["🎹", "🎸", "🎤", "🎧", "🦊", "🐱", "🐼", "🚀", "⚡", "👑"]
+  },
+  LEADERBOARD: {
+    MAX_ENTRIES: 80,
+    MAX_MESSAGE_LEN: 30
   }
 };

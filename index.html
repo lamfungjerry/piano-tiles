@@ -869,6 +869,383 @@
       background: #334155;
       color: #e2e8f0;
     }
+
+    /* ===== v4.5.0 AVATAR, PROFILE, LEADERBOARD & COMMENT ===== */
+    .avatar-circle {
+      border-radius: 50%;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-weight: 800;
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      line-height: 1;
+    }
+    .avatar-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .host-player-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 10px 3px 4px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      max-width: 185px;
+    }
+    .host-player-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .b2-phead-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .b2-pname {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 82px;
+    }
+    .b2-track { height: 66px; }
+    .b2-rail.r1 { top: 20px; }
+    .b2-rail.r2 { bottom: 18px; }
+    .b2-runner.p1 { top: 20px; }
+    .b2-runner.p2 { bottom: 5px; }
+    .b2-runner.has-avatar {
+      padding: 0;
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+    .b2-runner.has-avatar .avatar-circle {
+      border: none;
+    }
+    .b2-runner.p1.has-avatar { border: 2px solid #f472b6; }
+    .b2-runner.p2.has-avatar { border: 2px solid #4ade80; }
+
+    /* Leaderboard Panel (Host Lobby) */
+    .lb-panel {
+      margin-top: 16px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .lb-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .lb-header h2 {
+      margin: 0;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lb-tabs {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .lb-tab {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lb-tab.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .lb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .lb-empty {
+      text-align: center;
+      padding: 20px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .lb-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      flex-wrap: wrap;
+    }
+    .lb-rank {
+      width: 28px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 900;
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+    .lb-rank.r1 { color: #facc15; font-size: 18px; }
+    .lb-rank.r2 { color: #e2e8f0; font-size: 17px; }
+    .lb-rank.r3 { color: #fb923c; font-size: 16px; }
+    .lb-main {
+      flex: 1;
+      min-width: 180px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .lb-top-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .lb-sub-line {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lb-tag {
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .lb-msg-bubble {
+      margin-top: 3px;
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+      font-size: 12px;
+      max-width: 100%;
+      word-break: break-word;
+    }
+    .lb-score-col {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .lb-score-num {
+      font-size: 20px;
+      font-weight: 900;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+    .lb-acc-num {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .lb-del-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #64748b;
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .lb-del-btn:hover {
+      color: #fca5a5;
+      border-color: #7f1d1d;
+      background: rgba(153, 27, 27, 0.25);
+    }
+
+    /* Mobile Profile Pill & Modals */
+    .profile-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 3px 4px;
+      border-radius: 999px;
+      border: 1px solid #38bdf8;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      max-width: 170px;
+    }
+    .profile-pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .profile-pill-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .app-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 3000;
+      background: rgba(2, 6, 23, 0.86);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      touch-action: manipulation;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .app-modal-card {
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .app-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .app-modal-head h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+    .profile-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .profile-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px 5px 5px;
+      border-radius: 999px;
+      border: 1.5px solid #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .profile-chip.active {
+      border-color: #38bdf8;
+      background: rgba(2, 132, 199, 0.25);
+      color: #fff;
+    }
+    .profile-editor {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .avatar-editor-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .modal-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+    }
+    .modal-input:focus {
+      border-color: #38bdf8;
+    }
+    .emoji-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .emoji-btn {
+      height: 40px;
+      border-radius: 10px;
+      border: 1.5px solid #334155;
+      background: #1e293b;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .emoji-btn.active {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.18);
+    }
+    .file-upload-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .comment-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .quick-chip {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .quick-chip:active {
+      background: #334155;
+    }
   </style>
 </head>
 <body>
@@ -884,7 +1261,7 @@
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
-        <a href="./admin.html?v=4.4.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
+        <a href="./admin.html?v=4.5.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -922,7 +1299,10 @@
     <div class="players-grid">
       <div class="player-card" id="card-p1">
         <div class="card-top">
-          <h2>1P 手掣（左）</h2>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <h2>1P 手掣（左）</h2>
+            <div id="p1-profile-pill" class="host-player-pill" style="display:none;"></div>
+          </div>
           <div class="card-badges">
             <span id="p1-status" class="badge b-wait">等待掃碼</span>
           </div>
@@ -942,7 +1322,10 @@
 
       <div class="player-card" id="card-p2">
         <div class="card-top">
-          <h2>2P 手掣（右）</h2>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <h2>2P 手掣（右）</h2>
+            <div id="p2-profile-pill" class="host-player-pill" style="display:none;"></div>
+          </div>
           <div class="card-badges">
             <span id="p2-status" class="badge b-wait">等待掃碼</span>
           </div>
@@ -960,6 +1343,19 @@
         <div id="p2-lanes" class="lanes-preview"></div>
       </div>
     </div>
+
+    <section id="leaderboard-panel" class="lb-panel">
+      <div class="lb-header">
+        <h2>🏆 分數排行榜 <span id="lb-count-tag" style="font-size:12px;color:#94a3b8;font-weight:600;"></span></h2>
+        <div class="lb-tabs">
+          <button id="lb-tab-song" class="lb-tab active" type="button" data-tab="song">目前歌曲 Top 10</button>
+          <button id="lb-tab-all" class="lb-tab" type="button" data-tab="all">全部最近紀錄</button>
+        </div>
+      </div>
+      <div id="lb-list" class="lb-list">
+        <div class="lb-empty">暫時未有挑戰紀錄，快啲開始第一局啦！</div>
+      </div>
+    </section>
 
     <details style="margin-top:16px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px 16px;">
       <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#cbd5e1;">連線診斷 Log（點此展開 / 複製排錯）</summary>
@@ -1020,7 +1416,7 @@
           <div class="b2-scores">
             <div id="b2-box-p1" class="b2-pbox p1">
               <div class="b2-phead">
-                <span style="color:#f472b6;">1P</span>
+                <span id="b2-p1-label" class="b2-phead-left" style="color:#f472b6;">1P</span>
                 <span id="b2-p1-crown"></span>
               </div>
               <div id="b2-p1-score" class="b2-pscore" style="color:#38bdf8;">0</div>
@@ -1031,7 +1427,7 @@
             </div>
             <div id="b2-box-p2" class="b2-pbox p2">
               <div class="b2-phead">
-                <span style="color:#4ade80;">2P</span>
+                <span id="b2-p2-label" class="b2-phead-left" style="color:#4ade80;">2P</span>
                 <span id="b2-p2-crown"></span>
               </div>
               <div id="b2-p2-score" class="b2-pscore" style="color:#4ade80;">0</div>
@@ -1084,6 +1480,7 @@
     <div class="ctrl-bar">
       <div class="ctrl-bar-group">
         <strong id="ctrl-title">手掣</strong>
+        <button id="btn-ctrl-profile" class="profile-pill-btn ctrl-lockable" type="button"></button>
         <span class="ver-tag js-ver-tag"></span>
         <span id="ctrl-lat">-- ms</span>
         <span id="ctrl-status" class="badge b-conn">連線中</span>
@@ -1117,6 +1514,7 @@
         <span>加入遊戲房間</span>
         <span class="ver-tag js-ver-tag"></span>
       </h1>
+      <button id="btn-lobby-profile" class="profile-pill-btn" type="button" style="width:100%;max-width:none;justify-content:space-between;padding:6px 12px 6px 6px;"></button>
       <div id="lobby-digits" class="lobby-digits">
         <div class="lobby-digit" data-pos="0"></div>
         <div class="lobby-digit" data-pos="1"></div>
@@ -1151,17 +1549,80 @@
     </div>
   </div>
 
+  <!-- 手機端：玩家身份切換 / 頭像設定彈窗 -->
+  <div id="profile-modal" class="app-modal">
+    <div class="app-modal-card">
+      <div class="app-modal-head">
+        <h3>👤 切換玩家 / 頭像設定</h3>
+        <button id="btn-close-profile" class="btn-sm" type="button">關閉</button>
+      </div>
+      <div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">一按切換本機玩家（自動記住頭像）：</div>
+        <div id="profile-list" class="profile-list"></div>
+      </div>
+      <div class="profile-editor">
+        <div class="avatar-editor-row">
+          <div id="profile-avatar-preview"></div>
+          <div style="display:flex;flex-direction:column;gap:8px;flex:1;">
+            <label class="file-upload-btn">
+              📷 上傳相片 / 影相
+              <input id="profile-file-input" type="file" accept="image/*" style="display:none;" />
+            </label>
+            <span id="profile-upload-hint" style="font-size:11px;color:#94a3b8;">自動壓縮裁成圓形頭像並記住於本機</span>
+          </div>
+        </div>
+        <div>
+          <label for="profile-name-input" style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">玩家暱稱（最多 12 字）</label>
+          <input id="profile-name-input" class="modal-input" type="text" maxlength="12" placeholder="例如：Jerry、細佬、阿媽" />
+        </div>
+        <div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">或揀預設圖示：</div>
+          <div id="profile-emoji-grid" class="emoji-grid"></div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+          <button id="btn-delete-profile" class="btn-sm btn-danger" type="button">刪除此玩家</button>
+          <button id="btn-save-profile" class="btn-primary" type="button" style="padding:9px 18px;font-size:14px;">儲存並套用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手機端：戰後排行榜留言彈窗 -->
+  <div id="comment-modal" class="app-modal">
+    <div class="app-modal-card">
+      <div class="app-modal-head">
+        <h3>💬 留低戰後感言上榜！</h3>
+        <button id="btn-skip-comment" class="btn-sm" type="button">跳過</button>
+      </div>
+      <div id="comment-summary" style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:12px;font-size:13px;line-height:1.5;"></div>
+      <div>
+        <input id="comment-input" class="modal-input" type="text" maxlength="30" placeholder="寫句說話留喺排行榜（最多 30 字）" />
+      </div>
+      <div id="comment-quick-chips" class="comment-quick-chips">
+        <button class="quick-chip" type="button">好爽！🔥</button>
+        <button class="quick-chip" type="button">手已殘 😂</button>
+        <button class="quick-chip" type="button">再來一局！</button>
+        <button class="quick-chip" type="button">下次贏返你 👑</button>
+        <button class="quick-chip" type="button">差少少就 Full Combo!</button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button id="btn-submit-comment" class="btn-primary" type="button" style="padding:9px 20px;font-size:14px;">送出留言</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=4.4.0"></script>
-  <script src="./js/config-guard.js?v=4.4.0"></script>
-  <script src="./js/network.js?v=4.4.0"></script>
-  <script src="./js/controller.js?v=4.4.0"></script>
-  <script src="./js/youtube-sync.js?v=4.4.0"></script>
-  <script src="./js/charts.js?v=4.4.0"></script>
-  <script src="./js/audio-engine.js?v=4.4.0"></script>
-  <script src="./js/host.js?v=4.4.0"></script>
+  <script src="./config.js?v=4.5.0"></script>
+  <script src="./js/config-guard.js?v=4.5.0"></script>
+  <script src="./js/profiles.js?v=4.5.0"></script>
+  <script src="./js/network.js?v=4.5.0"></script>
+  <script src="./js/controller.js?v=4.5.0"></script>
+  <script src="./js/youtube-sync.js?v=4.5.0"></script>
+  <script src="./js/charts.js?v=4.5.0"></script>
+  <script src="./js/audio-engine.js?v=4.5.0"></script>
+  <script src="./js/host.js?v=4.5.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -1191,6 +1652,13 @@
       const m = Math.floor(s / 60);
       const r = s % 60;
       return `${m}:${String(r).padStart(2, "0")}`;
+    }
+
+    function formatDateTime(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     function showOnlyView(viewId) {
@@ -1317,9 +1785,156 @@
       const b2RunP2 = document.getElementById("b2-run-p2");
       const b2TugP1 = document.getElementById("b2-tug-p1");
       const b2TugSpark = document.getElementById("b2-tug-spark");
+      const b2P1Label = document.getElementById("b2-p1-label");
+      const b2P2Label = document.getElementById("b2-p2-label");
+      const lbListEl = document.getElementById("lb-list");
+      const lbCountTagEl = document.getElementById("lb-count-tag");
+      const lbTabSongBtn = document.getElementById("lb-tab-song");
+      const lbTabAllBtn = document.getElementById("lb-tab-all");
+      const lbPath = ConfigGuard.getConfig("DB_PATHS.LEADERBOARD");
+      const lbMaxEntries = ConfigGuard.getConfig("LEADERBOARD.MAX_ENTRIES");
+      const playerProfiles = { 1: null, 2: null };
+      let lbAllEntries = [];
+      let lbTab = "song";
       let ytClock = null;
       let lastLeader = 0;
       let overtakeHideAt = 0;
+
+      function getPlayerName(p) {
+        const prof = playerProfiles[p];
+        return prof && prof.name ? prof.name : `${p}P`;
+      }
+
+      function getPlayerStageName(p) {
+        const prof = playerProfiles[p];
+        return prof && prof.name ? `${p}P · ${prof.name}` : `${p}P`;
+      }
+
+      function renderPlayerIdentityUI() {
+        [1, 2].forEach((p) => {
+          const prof = playerProfiles[p];
+          const pill = document.getElementById(`p${p}-profile-pill`);
+          if (pill) {
+            if (prof && prof.name) {
+              pill.style.display = "inline-flex";
+              pill.innerHTML = `${PianoProfiles.renderAvatarHtml(prof, `${p}P`, 24)}<span class="host-player-name">${PianoProfiles.escapeHtml(prof.name)}</span>`;
+            } else {
+              pill.style.display = "none";
+              pill.innerHTML = "";
+            }
+          }
+          const b2Label = p === 1 ? b2P1Label : b2P2Label;
+          if (b2Label) {
+            if (prof && prof.name) {
+              b2Label.innerHTML = `${PianoProfiles.renderAvatarHtml(prof, `${p}P`, 20)}<span class="b2-pname">${PianoProfiles.escapeHtml(prof.name)}</span>`;
+            } else {
+              b2Label.textContent = `${p}P`;
+            }
+          }
+          const runner = p === 1 ? b2RunP1 : b2RunP2;
+          if (runner) {
+            if (prof && prof.name) {
+              runner.classList.add("has-avatar");
+              runner.innerHTML = PianoProfiles.renderAvatarHtml(prof, `${p}P`, 22);
+            } else {
+              runner.classList.remove("has-avatar");
+              runner.textContent = `${p}P`;
+            }
+          }
+        });
+      }
+
+      function renderLeaderboard() {
+        const curSongId = selSong.value;
+        let items;
+        if (lbTab === "song") {
+          items = lbAllEntries
+            .filter((e) => e && e.songId === curSongId)
+            .sort((a, b) => (b.score - a.score) || ((b.createdAt || 0) - (a.createdAt || 0)))
+            .slice(0, 10);
+        } else {
+          items = lbAllEntries
+            .slice()
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+            .slice(0, 20);
+        }
+
+        lbCountTagEl.textContent = `（共 ${lbAllEntries.length} 條紀錄）`;
+        if (items.length === 0) {
+          lbListEl.innerHTML = `<div class="lb-empty">${lbTab === "song" ? "這首歌暫時未有上榜紀錄，快啲搶頭位啦！" : "暫時未有挑戰紀錄，快啲開始第一局啦！"}</div>`;
+          return;
+        }
+
+        const esc = PianoProfiles.escapeHtml;
+        lbListEl.innerHTML = items.map((item, idx) => {
+          const rankNum = idx + 1;
+          const rankText = lbTab === "song"
+            ? (rankNum === 1 ? "🥇" : rankNum === 2 ? "🥈" : rankNum === 3 ? "🥉" : `#${rankNum}`)
+            : `#${rankNum}`;
+          const rankCls = lbTab === "song" && rankNum <= 3 ? ` r${rankNum}` : "";
+          const avatarHtml = PianoProfiles.renderAvatarHtml({
+            avatarType: item.avatarType,
+            avatarValue: item.avatarValue,
+            color: item.color
+          }, item.playerName || "P", 36);
+          const msgHtml = item.message
+            ? `<div class="lb-msg-bubble">💬 ${esc(item.message)}</div>`
+            : "";
+          return `
+            <div class="lb-row">
+              <div class="lb-rank${rankCls}">${rankText}</div>
+              ${avatarHtml}
+              <div class="lb-main">
+                <div class="lb-top-line">
+                  <span>${esc(item.playerName || "玩家")}</span>
+                  <span class="lb-tag">${esc(item.songTitle || "")}</span>
+                  ${item.speedLabel ? `<span class="lb-tag">${esc(item.speedLabel)}</span>` : ""}
+                </div>
+                <div class="lb-sub-line">
+                  <span>${item.mode === "2p" ? "雙人對戰" : "單人挑戰"}</span>
+                  <span>${item.maxCombo || 0} 連擊</span>
+                  <span>${esc(formatDateTime(item.createdAt))}</span>
+                </div>
+                ${msgHtml}
+              </div>
+              <div class="lb-score-col">
+                <div class="lb-score-num">${Number(item.score || 0)}</div>
+                <div class="lb-acc-num">準確率 ${Number(item.accuracy || 0)}%</div>
+              </div>
+              <button class="lb-del-btn" type="button" data-lb-id="${esc(item.id)}" title="刪除此紀錄">✕</button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      db.ref(lbPath).on("value", (snap) => {
+        const val = snap.val() || {};
+        lbAllEntries = Object.keys(val).map((k) => Object.assign({ id: k }, val[k]));
+        renderLeaderboard();
+      });
+
+      lbTabSongBtn.addEventListener("click", () => {
+        lbTab = "song";
+        lbTabSongBtn.classList.add("active");
+        lbTabAllBtn.classList.remove("active");
+        renderLeaderboard();
+      });
+      lbTabAllBtn.addEventListener("click", () => {
+        lbTab = "all";
+        lbTabAllBtn.classList.add("active");
+        lbTabSongBtn.classList.remove("active");
+        renderLeaderboard();
+      });
+      selSong.addEventListener("change", renderLeaderboard);
+      lbListEl.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest(".lb-del-btn") : null;
+        if (!btn) return;
+        const id = btn.dataset.lbId;
+        if (!id) return;
+        if (confirm("確定要刪除這條排行榜紀錄嗎？")) {
+          db.ref(`${lbPath}/${id}`).remove();
+        }
+      });
 
       activeGameEngine = PianoHostGame.createGameEngine({
         canvas: document.getElementById("game-canvas"),
@@ -1342,10 +1957,12 @@
             const total = info.p1Score + info.p2Score;
             const p1Pct = total > 0 ? Math.max(12, Math.min(88, Math.round((info.p1Score / total) * 100))) : 50;
             vsBarP1.style.width = `${p1Pct}%`;
+            const p1Name = getPlayerName(1);
+            const p2Name = getPlayerName(2);
             if (info.diff > 0) {
-              vsDiffLabel.textContent = `1P 領先 +${info.diff} 分`;
+              vsDiffLabel.textContent = `${p1Name} 領先 +${info.diff} 分`;
             } else if (info.diff < 0) {
-              vsDiffLabel.textContent = `2P 領先 +${Math.abs(info.diff)} 分`;
+              vsDiffLabel.textContent = `${p2Name} 領先 +${Math.abs(info.diff)} 分`;
             } else {
               vsDiffLabel.textContent = "平手！";
             }
@@ -1368,7 +1985,7 @@
             const curLeader = info.diff > 0 ? 1 : info.diff < 0 ? 2 : 0;
             const nowPerf = performance.now();
             if (curLeader !== 0 && lastLeader !== 0 && curLeader !== lastLeader) {
-              b2OvertakeEl.textContent = `⚡ ${curLeader}P 反超 OVERTAKE!`;
+              b2OvertakeEl.textContent = `⚡ ${getPlayerName(curLeader)} 反超 OVERTAKE!`;
               b2OvertakeEl.classList.add("show");
               overtakeHideAt = nowPerf + 1800;
             }
@@ -1389,9 +2006,9 @@
             b2P1Acc.textContent = `${info.p1Accuracy !== undefined ? info.p1Accuracy : 100}%`;
             b2P2Acc.textContent = `${info.p2Accuracy !== undefined ? info.p2Accuracy : 100}%`;
             b2DiffEl.textContent = info.diff > 0
-              ? `1P 領先 +${info.diff} 分`
+              ? `${p1Name} 領先 +${info.diff} 分`
               : info.diff < 0
-                ? `2P 領先 +${Math.abs(info.diff)} 分`
+                ? `${p2Name} 領先 +${Math.abs(info.diff)} 分`
                 : "勢均力敵！";
 
             const progPct = Math.round(info.progress * 100);
@@ -1414,35 +2031,96 @@
         },
         onFinish(results) {
           if (hostSession) hostSession.broadcastGameEvent({ t: "game_stop" });
+          saveResultsToLeaderboard(results);
           renderResults(results);
         }
       });
+
+      function getWinnerText(results) {
+        if (results.mode === "2p" && results.summary.length === 2) {
+          const s1 = results.summary[0];
+          const s2 = results.summary[1];
+          const diff = Math.abs(s1.score - s2.score);
+          if (s1.score > s2.score) return `🏆 ${getPlayerName(1)} 勝出！（領先 ${diff} 分）`;
+          if (s2.score > s1.score) return `🏆 ${getPlayerName(2)} 勝出！（領先 ${diff} 分）`;
+          return "🤝 平手！勢均力敵！";
+        }
+        return `🎹 ${results.song.title} 演奏完成！`;
+      }
+
+      function saveResultsToLeaderboard(results) {
+        const winnerText = getWinnerText(results);
+        const speedLabel = results.speedMode === "ramp" ? "🔥 越彈越快" : `${results.speedMul}x`;
+        const nowTs = Date.now();
+        let savedAny = false;
+
+        results.summary.forEach((item, idx) => {
+          if (!item || item.score <= 0) return;
+          savedAny = true;
+          const prof = playerProfiles[item.player];
+          const newRef = db.ref(lbPath).push();
+          const recordId = newRef.key;
+          newRef.set({
+            id: recordId,
+            songId: results.song.id,
+            songTitle: results.song.title,
+            mode: results.mode,
+            speedLabel,
+            playerSlot: item.player,
+            playerName: getPlayerName(item.player),
+            avatarType: prof ? prof.avatarType : "emoji",
+            avatarValue: prof ? prof.avatarValue : `${item.player}P`,
+            color: prof ? prof.color : (item.player === 1 ? "#ec4899" : "#4ade80"),
+            score: item.score,
+            accuracy: item.accuracy,
+            maxCombo: item.maxCombo,
+            message: "",
+            createdAt: nowTs + idx
+          });
+          if (hostSession) {
+            hostSession.sendGameEventToPlayer(item.player, {
+              t: "game_result",
+              recordId,
+              songTitle: results.song.title,
+              score: item.score,
+              accuracy: item.accuracy,
+              maxCombo: item.maxCombo,
+              winnerText
+            });
+          }
+        });
+
+        if (savedAny) {
+          db.ref(lbPath).once("value").then((snap) => {
+            const val = snap.val() || {};
+            const entries = Object.keys(val).map((k) => ({ id: k, createdAt: (val[k] && val[k].createdAt) || 0 }));
+            if (entries.length <= lbMaxEntries) return;
+            entries.sort((a, b) => a.createdAt - b.createdAt);
+            const removeCount = entries.length - lbMaxEntries;
+            for (let i = 0; i < removeCount; i++) {
+              db.ref(`${lbPath}/${entries[i].id}`).remove();
+            }
+          }).catch(() => {});
+        }
+      }
 
       function renderResults(results) {
         const winnerEl = document.getElementById("result-winner");
         const gridEl = document.getElementById("result-grid");
         gridEl.innerHTML = "";
+        winnerEl.textContent = getWinnerText(results);
 
-        if (results.mode === "2p" && results.summary.length === 2) {
-          const s1 = results.summary[0];
-          const s2 = results.summary[1];
-          const diff = Math.abs(s1.score - s2.score);
-          if (s1.score > s2.score) {
-            winnerEl.textContent = `🏆 1P 勝出！（領先 ${diff} 分）`;
-          } else if (s2.score > s1.score) {
-            winnerEl.textContent = `🏆 2P 勝出！（領先 ${diff} 分）`;
-          } else {
-            winnerEl.textContent = "🤝 平手！勢均力敵！";
-          }
-        } else {
-          winnerEl.textContent = `🎹 ${results.song.title} 演奏完成！`;
-        }
-
+        const esc = PianoProfiles.escapeHtml;
         results.summary.forEach((item) => {
+          const prof = playerProfiles[item.player];
+          const avatarHtml = PianoProfiles.renderAvatarHtml(prof, `${item.player}P`, 36);
           const box = document.createElement("div");
           box.className = "result-player-box";
           box.innerHTML = `
-            <div style="font-weight:800;font-size:16px;">${item.player}P 成績</div>
+            <div style="display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;">
+              ${avatarHtml}
+              <span>${esc(getPlayerName(item.player))} 成績</span>
+            </div>
             <div class="result-score-big">${item.score}</div>
             <div>最高連擊：<strong>${item.maxCombo} COMBO</strong></div>
             <div>準確率：<strong>${item.accuracy}%</strong></div>
@@ -1516,6 +2194,8 @@
         b2TugP1.style.width = "50%";
         b2TugSpark.style.left = "50%";
 
+        renderPlayerIdentityUI();
+        const playerNames = { 1: getPlayerStageName(1), 2: getPlayerStageName(2) };
         stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p");
         const centerReserveW = mode === "2p" ? 332 : 0;
         if (isYT) {
@@ -1531,6 +2211,7 @@
             tileHeight,
             clock,
             centerReserveW,
+            playerNames,
             onSyncBroadcast(songMs, paused) {
               if (hostSession) {
                 hostSession.broadcastGameEvent({ t: "game_sync", songMs: Math.round(songMs), paused });
@@ -1542,7 +2223,7 @@
           if (ytClock) ytClock.stop();
           yt1pCardEl.style.display = "none";
           if (mode === "2p") stageBodyEl.classList.add("battle-2p");
-          activeGameEngine.start({ mode, song, speedMul, speedMode, tileHeight, centerReserveW });
+          activeGameEngine.start({ mode, song, speedMul, speedMode, tileHeight, centerReserveW, playerNames });
         }
 
         if (hostSession) {
@@ -1620,6 +2301,7 @@
         const baseUrl = window.location.origin + window.location.pathname;
         [1, 2].forEach((p) => {
           counts[p] = 0;
+          playerProfiles[p] = null;
           document.getElementById(`p${p}-count`).textContent = "0";
           document.getElementById(`p${p}-lat`).textContent = "-- ms";
           document.getElementById(`p${p}-type`).textContent = "-";
@@ -1637,6 +2319,7 @@
             correctLevel: QRCode.CorrectLevel.M
           });
         });
+        renderPlayerIdentityUI();
 
         hostSession = PianoNetwork.createHostSession(db, roomId, {
           onStatus(p, state, text) {
@@ -1646,6 +2329,10 @@
               state === "connected" ? "badge b-ok" :
               state === "connecting" ? "badge b-conn" :
               state === "disconnected" ? "badge b-err" : "badge b-wait";
+          },
+          onProfile(p, prof) {
+            playerProfiles[p] = prof || null;
+            renderPlayerIdentityUI();
           },
           onLatency(p, oneWayMs, rttMs, connType) {
             document.getElementById(`p${p}-lat`).textContent = `${oneWayMs} ms`;
@@ -1709,6 +2396,209 @@
       initRoom();
     }
 
+    let profileModalInitialized = false;
+    let profileModalOnChange = null;
+
+    function renderMobileProfilePills() {
+      const prof = PianoProfiles.getActiveProfile();
+      const esc = PianoProfiles.escapeHtml;
+      const ctrlBtn = document.getElementById("btn-ctrl-profile");
+      if (ctrlBtn) {
+        ctrlBtn.innerHTML = `${PianoProfiles.renderAvatarHtml(prof, "P", 22)}<span class="profile-pill-name">${esc(prof.name)}</span><span style="opacity:0.7;">▾</span>`;
+      }
+      const lobbyBtn = document.getElementById("btn-lobby-profile");
+      if (lobbyBtn) {
+        lobbyBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px;min-width:0;">${PianoProfiles.renderAvatarHtml(prof, "P", 28)}<span class="profile-pill-name" style="font-size:14px;">${esc(prof.name)}</span></span><span style="font-size:12px;color:#38bdf8;flex-shrink:0;">換人 / 改頭像 ▾</span>`;
+      }
+    }
+
+    function ensureMobileProfileModal() {
+      if (profileModalInitialized) return;
+      profileModalInitialized = true;
+
+      const modal = document.getElementById("profile-modal");
+      const listEl = document.getElementById("profile-list");
+      const previewEl = document.getElementById("profile-avatar-preview");
+      const nameInput = document.getElementById("profile-name-input");
+      const fileInput = document.getElementById("profile-file-input");
+      const uploadHint = document.getElementById("profile-upload-hint");
+      const emojiGrid = document.getElementById("profile-emoji-grid");
+      const btnDelete = document.getElementById("btn-delete-profile");
+      const btnSave = document.getElementById("btn-save-profile");
+      const btnClose = document.getElementById("btn-close-profile");
+      const presets = ConfigGuard.getConfig("PROFILE.PRESET_AVATARS");
+
+      let editingId = null;
+      let draftType = "emoji";
+      let draftValue = presets[0];
+      let draftColor = "#ec4899";
+
+      function renderEditorPreview() {
+        previewEl.innerHTML = PianoProfiles.renderAvatarHtml({
+          avatarType: draftType,
+          avatarValue: draftValue,
+          color: draftColor
+        }, "P", 64);
+        emojiGrid.querySelectorAll(".emoji-btn").forEach((btn) => {
+          btn.classList.toggle("active", draftType === "emoji" && btn.dataset.emoji === draftValue);
+        });
+      }
+
+      function loadIntoEditor(prof) {
+        if (prof) {
+          editingId = prof.id;
+          draftType = prof.avatarType || "emoji";
+          draftValue = prof.avatarValue || presets[0];
+          draftColor = prof.color || "#ec4899";
+          nameInput.value = prof.name || "";
+        } else {
+          editingId = null;
+          draftType = "emoji";
+          draftValue = presets[Math.floor(Math.random() * presets.length)];
+          draftColor = "#38bdf8";
+          nameInput.value = "";
+        }
+        uploadHint.textContent = "自動壓縮裁成圓形頭像並記住於本機";
+        const total = PianoProfiles.listProfiles().length;
+        btnDelete.style.display = (editingId && total > 1) ? "inline-block" : "none";
+        renderEditorPreview();
+      }
+
+      function renderProfileList() {
+        const list = PianoProfiles.listProfiles();
+        const active = PianoProfiles.getActiveProfile();
+        const esc = PianoProfiles.escapeHtml;
+        let html = list.map((p) => {
+          const isAct = p.id === active.id && editingId === p.id;
+          return `<button class="profile-chip${isAct ? " active" : ""}" type="button" data-pid="${esc(p.id)}">${PianoProfiles.renderAvatarHtml(p, "P", 22)}<span>${esc(p.name)}</span></button>`;
+        }).join("");
+        if (list.length < ConfigGuard.getConfig("PROFILE.MAX_PROFILES")) {
+          html += `<button class="profile-chip${editingId === null ? " active" : ""}" type="button" data-pid="__new__" style="border-style:dashed;color:#38bdf8;">＋ 新增玩家</button>`;
+        }
+        listEl.innerHTML = html;
+      }
+
+      emojiGrid.innerHTML = presets.map((em) => `<button class="emoji-btn" type="button" data-emoji="${PianoProfiles.escapeHtml(em)}">${PianoProfiles.escapeHtml(em)}</button>`).join("");
+      emojiGrid.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest(".emoji-btn") : null;
+        if (!btn) return;
+        draftType = "emoji";
+        draftValue = btn.dataset.emoji;
+        renderEditorPreview();
+      });
+
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        uploadHint.textContent = "正在壓縮頭像...";
+        try {
+          const dataUrl = await PianoProfiles.compressImageFile(file);
+          draftType = "image";
+          draftValue = dataUrl;
+          uploadHint.textContent = "頭像已就緒（按「儲存並套用」記住）";
+          renderEditorPreview();
+        } catch (err) {
+          uploadHint.textContent = `頭像處理失敗：${err.message || err}`;
+        }
+        fileInput.value = "";
+      });
+
+      listEl.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest(".profile-chip") : null;
+        if (!btn) return;
+        const pid = btn.dataset.pid;
+        if (pid === "__new__") {
+          loadIntoEditor(null);
+          renderProfileList();
+          nameInput.focus();
+          return;
+        }
+        const switched = PianoProfiles.setActiveProfile(pid);
+        loadIntoEditor(switched);
+        renderProfileList();
+        renderMobileProfilePills();
+        if (profileModalOnChange) profileModalOnChange(switched);
+      });
+
+      btnSave.addEventListener("click", () => {
+        const saved = PianoProfiles.saveProfile({
+          id: editingId,
+          name: nameInput.value,
+          avatarType: draftType,
+          avatarValue: draftValue,
+          color: draftColor
+        });
+        renderMobileProfilePills();
+        if (profileModalOnChange) profileModalOnChange(saved);
+        modal.style.display = "none";
+      });
+
+      btnDelete.addEventListener("click", () => {
+        if (!editingId) return;
+        if (!confirm("確定刪除這個本機玩家檔案嗎？")) return;
+        const nextActive = PianoProfiles.deleteProfile(editingId);
+        loadIntoEditor(nextActive);
+        renderProfileList();
+        renderMobileProfilePills();
+        if (profileModalOnChange) profileModalOnChange(nextActive);
+      });
+
+      btnClose.addEventListener("click", () => {
+        modal.style.display = "none";
+      });
+
+      window._openMobileProfileModal = function () {
+        const active = PianoProfiles.getActiveProfile();
+        loadIntoEditor(active);
+        renderProfileList();
+        modal.style.display = "flex";
+      };
+    }
+
+    let commentModalInitialized = false;
+    let pendingCommentRecordId = null;
+    let pendingCommentDb = null;
+
+    function openCommentModal(db, payload) {
+      if (!payload || !payload.recordId) return;
+      const modal = document.getElementById("comment-modal");
+      const summaryEl = document.getElementById("comment-summary");
+      const inputEl = document.getElementById("comment-input");
+      const lbPath = ConfigGuard.getConfig("DB_PATHS.LEADERBOARD");
+      pendingCommentRecordId = payload.recordId;
+      pendingCommentDb = db;
+
+      if (!commentModalInitialized) {
+        commentModalInitialized = true;
+        document.getElementById("btn-skip-comment").addEventListener("click", () => {
+          modal.style.display = "none";
+          pendingCommentRecordId = null;
+        });
+        document.getElementById("comment-quick-chips").addEventListener("click", (e) => {
+          const chip = e.target && e.target.closest ? e.target.closest(".quick-chip") : null;
+          if (!chip) return;
+          inputEl.value = chip.textContent.trim();
+        });
+        document.getElementById("btn-submit-comment").addEventListener("click", () => {
+          const msg = PianoProfiles.sanitizeMessage(inputEl.value);
+          if (pendingCommentRecordId && pendingCommentDb && msg) {
+            pendingCommentDb.ref(`${lbPath}/${pendingCommentRecordId}/message`).set(msg);
+          }
+          modal.style.display = "none";
+          pendingCommentRecordId = null;
+        });
+      }
+
+      const esc = PianoProfiles.escapeHtml;
+      summaryEl.innerHTML = `
+        <div style="font-weight:800;color:#facc15;margin-bottom:4px;">${esc(payload.winnerText || "演奏完成！")}</div>
+        <div>歌曲：<strong>${esc(payload.songTitle || "")}</strong></div>
+        <div>分數：<strong style="color:#38bdf8;font-size:18px;">${Number(payload.score || 0)}</strong> ｜ 準確率 <strong>${Number(payload.accuracy || 0)}%</strong> ｜ 最高 <strong>${Number(payload.maxCombo || 0)}</strong> 連</div>
+      `;
+      inputEl.value = "";
+      modal.style.display = "flex";
+    }
+
     function startController(db, roomId, player, laneCount) {
       if (activeControllerUI) {
         activeControllerUI.destroy();
@@ -1718,6 +2608,9 @@
         activeController.destroy();
         activeController = null;
       }
+
+      ensureMobileProfileModal();
+      renderMobileProfilePills();
 
       const ctrlView = document.getElementById("ctrl-view");
       ctrlView.classList.remove("locked");
@@ -1732,6 +2625,7 @@
       const latEl = document.getElementById("ctrl-lat");
       const keysWrap = document.getElementById("ctrl-keys");
       const previewCanvas = document.getElementById("ctrl-preview-canvas");
+      const btnProfile = document.getElementById("btn-ctrl-profile");
       const btnPreview = document.getElementById("btn-preview");
       const btnSfx = document.getElementById("btn-sfx");
       const btnLock = document.getElementById("btn-lock");
@@ -1741,6 +2635,7 @@
       let latestOneWayMs = 0;
 
       const controller = PianoNetwork.joinAsController(db, roomId, player, {
+        initialProfile: PianoProfiles.getActiveProfile(),
         onStatus(state, text) {
           statusEl.textContent = state === "host_closed" ? "主機已關閉" : text;
           statusEl.className =
@@ -1765,6 +2660,7 @@
         onGameEvent(msg) {
           if (!activeControllerUI || !msg) return;
           if (msg.t === "game_start") {
+            document.getElementById("comment-modal").style.display = "none";
             const song = PianoCharts.getById(msg.songId);
             activeControllerUI.startFallingPreview({
               song,
@@ -1783,6 +2679,9 @@
             activeControllerUI.syncPreviewTime(msg.songMs, msg.paused, latestOneWayMs);
           } else if (msg.t === "game_stop") {
             activeControllerUI.stopFallingPreview();
+          } else if (msg.t === "game_result") {
+            activeControllerUI.releaseAllKeys();
+            openCommentModal(db, msg);
           }
         },
         onDebug(text) {
@@ -1795,6 +2694,11 @@
         }
       });
       activeController = controller;
+      profileModalOnChange = (prof) => {
+        if (activeController && activeController.setProfile) {
+          activeController.setProfile(prof);
+        }
+      };
 
       const ui = PianoController.createControllerUI({
         keysWrap,
@@ -1820,6 +2724,7 @@
         ctrlView.classList.toggle("locked", locked);
         btnLock.classList.toggle("is-locked", locked);
         btnLock.textContent = locked ? "已鎖定（點此解鎖）" : "鎖定頂欄";
+        btnProfile.disabled = locked;
         btnReconnect.disabled = locked;
         btnLeave.disabled = locked;
       }
@@ -1827,6 +2732,12 @@
       syncPreviewUI();
       syncSfxUI();
       syncLockUI();
+
+      btnProfile.onclick = () => {
+        if (ui.isLocked()) return;
+        ui.releaseAllKeys();
+        window._openMobileProfileModal();
+      };
 
       btnPreview.onclick = () => {
         ui.setPreviewEnabled(!ui.isPreviewEnabled());
@@ -1851,6 +2762,7 @@
 
       btnLeave.onclick = () => {
         if (ui.isLocked()) return;
+        document.getElementById("comment-modal").style.display = "none";
         ui.destroy();
         activeControllerUI = null;
         controller.leave();
@@ -1879,6 +2791,10 @@
         window.removeEventListener("keydown", lobbyKeyHandler);
         lobbyKeyHandler = null;
       }
+      ensureMobileProfileModal();
+      renderMobileProfilePills();
+      profileModalOnChange = null;
+      document.getElementById("btn-lobby-profile").onclick = () => window._openMobileProfileModal();
       showOnlyView("lobby-view");
 
       const digitEls = Array.from(document.querySelectorAll("#lobby-digits .lobby-digit"));
@@ -2042,7 +2958,14 @@
         "YOUTUBE.DRIFT_LERP_FACTOR",
         "YOUTUBE.CONTROLLER_SYNC_INTERVAL_MS",
         "CONTROLLER.VIBRATE_MS",
-        "CONTROLLER.PREVIEW_FREQS"
+        "CONTROLLER.PREVIEW_FREQS",
+        "PROFILE.AVATAR_SIZE",
+        "PROFILE.AVATAR_QUALITY",
+        "PROFILE.MAX_NAME_LEN",
+        "PROFILE.MAX_PROFILES",
+        "PROFILE.PRESET_AVATARS",
+        "LEADERBOARD.MAX_ENTRIES",
+        "LEADERBOARD.MAX_MESSAGE_LEN"
       ];
       ConfigGuard.validateConfig(REQUIRED_KEYS);
 

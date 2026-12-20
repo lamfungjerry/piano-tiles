@@ -44,6 +44,7 @@
     let lastIntroStep = -1;
     let introEndMs = 0;
     let introStepMs = 500;
+    let playerNames = { 1: "1P", 2: "2P" };
     let players = {};
 
     function getCurrentSongMs() {
@@ -663,7 +664,8 @@
       ctx.fillStyle = "#f8fafc";
       ctx.font = "800 18px system-ui, sans-serif";
       const statusSuffix = inWarmup ? " · 熱身中" : `${isLeader ? " 👑" : ""}${isFever ? " 🔥" : ""}`;
-      ctx.fillText(`${ps.player}P${statusSuffix}`, x0 + 14, 24);
+      const pLabel = playerNames[ps.player] || `${ps.player}P`;
+      ctx.fillText(`${pLabel}${statusSuffix}`, x0 + 14, 24);
 
       const lat = getLatencyMs ? getLatencyMs(ps.player) : 0;
       ctx.fillStyle = "#94a3b8";
@@ -786,6 +788,11 @@
       const songBpm = Number(song.bpm) || 120;
       const rawBeatMs = 60000 / songBpm;
       introStepMs = songBpm > 165 ? rawBeatMs * 2 : rawBeatMs;
+      const pNames = startOpts.playerNames || {};
+      playerNames = {
+        1: pNames[1] || "1P",
+        2: pNames[2] || "2P"
+      };
 
       players = {
         1: createPlayerState(1, song.notes, introEndMs)

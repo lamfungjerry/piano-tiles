@@ -183,6 +183,10 @@
       slot.rttSamples = [];
       setSlotStateInDb(slot.player, "open");
       emitDebug(slot);
+      if (notifyStatus) {
+        roomRef.child(`slots/p${slot.player}/profile`).remove();
+        if (callbacks.onProfile) callbacks.onProfile(slot.player, null);
+      }
       if (notifyStatus && wasConnected && callbacks.onStatus) {
         log(slot.player, `SLOT_RELEASED (${statusText || "disconnected"})`);
         callbacks.onStatus(
@@ -492,19 +496,29 @@
       const handler = (snap) => handleJoin(p, snap.val());
       joinRef.on("value", handler);
       joinListeners.push({ ref: joinRef, handler });
+
+      const profileRef = roomRef.child(`slots/p${p}/profile`);
+      const profileHandler = (snap) => {
+        if (callbacks.onProfile) callbacks.onProfile(p, snap.val() || null);
+      };
+      profileRef.on("value", profileHandler);
+      joinListeners.push({ ref: profileRef, handler: profileHandler });
     });
 
-    function broadcastGameEvent(payload) {
+    function sendGameEventToPlayer(player, payload) {
+      const slot = slots[player];
+      if (!slot || !slot.connected) return;
       const packet = Object.assign({ ts: Date.now() }, payload);
-      [1, 2].forEach((p) => {
-        const slot = slots[p];
-        if (!slot || !slot.connected) return;
-        if (slot.transport === "webrtc" && slot.dc && slot.dc.readyState === "open") {
-          try { slot.dc.send(JSON.stringify(packet)); } catch (_) {}
-        } else if (slot.transport === "firebase" && slot.fbRef) {
-          slot.fbRef.child("game").set(packet);
-        }
-      });
+      if (slot.transport === "webrtc" && slot.dc && slot.dc.readyState === "open") {
+        try { slot.dc.send(JSON.stringify(packet)); } catch (_) {}
+      } else if (slot.transport === "firebase" && slot.fbRef) {
+        slot.fbRef.child("game").set(packet);
+      }
+    }
+
+    function broadcastGameEvent(payload) {
+      sendGameEventToPlayer(1, payload);
+      sendGameEventToPlayer(2, payload);
     }
 
     function destroy() {
@@ -520,6 +534,7 @@
       roomId,
       probeLatency: runLatencyProbe,
       broadcastGameEvent,
+      sendGameEventToPlayer,
       getLatency(player) {
         const slot = slots[player];
         if (!slot || !slot.connected || typeof slot.oneWayMs !== "number") return 0;
@@ -552,6 +567,19 @@
     let pendingCandidates = [];
     let sentCands = 0;
     let recvCands = 0;
+    let currentProfile = callbacks.initialProfile || null;
+
+    function pushProfileToRoom() {
+      if (!roomWasAlive || destroyed || !currentProfile || !currentProfile.name) return;
+      slotBase.child("profile").set({
+        id: currentProfile.id || "",
+        name: currentProfile.name,
+        avatarType: currentProfile.avatarType || "emoji",
+        avatarValue: currentProfile.avatarValue || "🎹",
+        color: currentProfile.color || "#334155",
+        ts: Date.now()
+      });
+    }
 
     function log(msg) {
       const line = `[${tsNow()}][CTRL-P${player}] ${msg}`;
@@ -689,6 +717,7 @@
         return;
       }
       roomWasAlive = true;
+      pushProfileToRoom();
 
       // Watch room existence in real time so closing the host page immediately notifies the phone
       roomCreatedRef.on("value", (snap) => {
@@ -807,7 +836,7 @@
               if (callbacks.onLatency) callbacks.onLatency(msg.oneWay, msg.connType);
             } else if (msg.t === "host_closed") {
               handleHostClosed("dc_signal");
-            } else if (msg.t === "game_start" || msg.t === "game_sync" || msg.t === "game_stop") {
+            } else if (msg.t === "game_start" || msg.t === "game_sync" || msg.t === "game_stop" || msg.t === "game_result") {
               if (callbacks.onGameEvent) callbacks.onGameEvent(msg);
             }
           };
@@ -864,11 +893,16 @@
         }
         return false;
       },
+      setProfile(profile) {
+        currentProfile = profile || null;
+        pushProfileToRoom();
+      },
       reconnect() {
         connect();
       },
       leave() {
         log("LEAVING_ROOM");
+        slotBase.child("profile").remove();
         if (transport === "webrtc" && dc && dc.readyState === "open") {
           try { dc.send(JSON.stringify({ t: "leave" })); } catch (_) {}
         } else if (transport === "firebase") {
