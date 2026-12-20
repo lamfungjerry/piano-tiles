@@ -1,5 +1,5 @@
 window.CONFIG = {
-  APP_VERSION: "v4.0.0",
+  APP_VERSION: "v4.1.0",
   FIREBASE: {
     apiKey: "AIzaSyAh-oCS6zSv1sp-yLLQln_Yr-P25VnRL8g",
     authDomain: "piano-tiles-88fbf.firebaseapp.com",
@@ -47,6 +47,14 @@ window.CONFIG = {
     DRIFT_SNAP_MS: 250,
     DRIFT_LERP_FACTOR: 0.2,
     CONTROLLER_SYNC_INTERVAL_MS: 1000
+  },
+  BEAT_DETECTOR: {
+    FFT_SIZE: 2048,
+    FLUX_THRESHOLD_K: 1.45,
+    MIN_ONSET_GAP_MS: 180,
+    BPM_MIN: 70,
+    BPM_MAX: 180,
+    MODE_A_MIN_ONSETS: 12
   },
   CONTROLLER: {
     VIBRATE_MS: 12,

@@ -387,6 +387,14 @@
       ]
     }, null, 2);
 
+    const onsetBlock = Array.isArray(opts.detectedOnsets) && opts.detectedOnsets.length > 0
+      ? [
+          "",
+          `【實測真實鼓點時間表（共 ${opts.detectedOnsets.length} 個，單位：毫秒；請優先對齊以下時間點編排軌道同長按，確保絕不走拍）】`,
+          JSON.stringify(opts.detectedOnsets.slice(0, 450).map((o) => o.t))
+        ].join("\n")
+      : "";
+
     return [
       "你係一位專業嘅 4 軌節奏遊戲（《鋼琴塊兒》風格）譜面設計師。",
       "請根據以下 YouTube 歌曲資訊，為呢首歌設計一份完整、好玩、有主歌/副歌起伏變化嘅純 JSON 譜面。",
@@ -400,6 +408,7 @@
       `- 第一拍偏移 offsetMs：${offsetMs}`,
       `- 影片總長度：約 ${durationSec} 秒（請生成到歌曲結束前 3 秒，唔好只生成頭 10 秒）`,
       `- 目標難度：${diff}（${diffRule}）`,
+      onsetBlock,
       "",
       "【嚴格格式要求】",
       "1. 只輸出純 JSON（唔好加額外解說文字），可直接被 JSON.parse() 解析。",
