@@ -115,13 +115,17 @@
                 if (st === PS.PLAYING) {
                   playing = true;
                   ended = false;
-                  if (!rateAppliedForVideo && player && player.setPlaybackRate) {
-                    rateAppliedForVideo = true;
-                    if (requestedRate !== 1.0) {
+                  let forcedRate = false;
+                  if (player && player.setPlaybackRate) {
+                    const curRate = readActualRate();
+                    if (!rateAppliedForVideo || Math.abs(curRate - requestedRate) >= 0.05) {
+                      rateAppliedForVideo = true;
+                      forcedRate = true;
                       try { player.setPlaybackRate(requestedRate); } catch (_) {}
                     }
                   }
-                  actualRate = readActualRate();
+                  const reportedAfter = readActualRate();
+                  actualRate = forcedRate ? requestedRate : reportedAfter;
                   const rawSec = player.getCurrentTime ? player.getCurrentTime() : 0;
                   anchorSongMs = rawSec * 1000 + offsetMs;
                   anchorPerfMs = performance.now();
@@ -193,7 +197,7 @@
         if (p.loadVideoById) {
           p.loadVideoById({ videoId: currentVideoId, startSeconds: 0 });
         }
-        if (p.setPlaybackRate && requestedRate !== 1.0) {
+        if (p.setPlaybackRate) {
           try { p.setPlaybackRate(requestedRate); } catch (_) {}
         }
         if (p.playVideo) {

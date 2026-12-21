@@ -131,10 +131,60 @@
       font-size: 11px;
       color: #94a3b8;
     }
+    .audio-unlock-btn {
+      background: #d97706;
+      color: #fff;
+      border: 1px solid #f59e0b;
+    }
+    .audio-unlock-btn:hover { background: #b45309; }
+    .audio-unlock-btn.is-ready {
+      background: #15803d;
+      border-color: #22c55e;
+      color: #fff;
+    }
+    .smart-qr-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding: 16px 22px;
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.14), rgba(124, 58, 237, 0.14));
+      border: 1.5px solid #38bdf8;
+      border-radius: 16px;
+    }
+    .smart-qr-info {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 440px;
+    }
+    .smart-qr-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .smart-qr-status {
+      font-size: 14px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .smart-qr-tip {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
     .players-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 18px;
+    }
+    .players-grid.mode-1p {
+      grid-template-columns: 1fr;
+      max-width: 560px;
+      margin: 0 auto;
     }
     @media (max-width: 760px) {
       .players-grid { grid-template-columns: 1fr; }
@@ -694,6 +744,58 @@
       font-weight: 600;
       text-align: center;
       font-size: 13px;
+    }
+    .ctrl-toast {
+      display: none;
+      padding: 8px 14px;
+      background: #0369a1;
+      color: #e0f2fe;
+      font-weight: 700;
+      text-align: center;
+      font-size: 12px;
+    }
+    .lobby-notice {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(217, 119, 6, 0.22);
+      border: 1px solid #f59e0b;
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.45;
+    }
+    .remote-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .remote-field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .remote-select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .remote-status-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      font-size: 12px;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     #ctrl-preview-canvas {
       display: none;
@@ -1308,8 +1410,9 @@
         <span>房號</span>
         <span id="host-room-code" class="room-code">----</span>
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
+        <button id="btn-unlock-audio" class="btn-sm audio-unlock-btn" type="button">🔊 點此解鎖音效（手機遙控必按）</button>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
-        <a href="./admin.html?v=4.6.1" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
+        <a href="./admin.html?v=4.7.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -1344,25 +1447,35 @@
       </div>
     </div>
 
-    <div class="players-grid">
+    <div id="smart-qr-panel" class="smart-qr-panel">
+      <div id="qr-smart" class="qr-box"></div>
+      <div class="smart-qr-info">
+        <h2 class="smart-qr-title">📱 手機掃碼加入房間</h2>
+        <div id="smart-qr-status" class="smart-qr-status">掃碼自動分配 1P → 2P（剩餘 2 個空位）</div>
+        <div class="smart-qr-tip">單一智能 QR Code：唔怕掃錯位，入滿後自動隱藏。1P 連入後可直接喺手機遙控選歌、調速同開波！</div>
+      </div>
+    </div>
+
+    <div id="players-grid" class="players-grid">
       <div class="player-card" id="card-p1">
         <div class="card-top">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <h2>1P 手掣（左）</h2>
+            <h2>1P 手掣 <span style="font-size:12px;color:#facc15;font-weight:700;">👑 房主</span></h2>
             <div id="p1-profile-pill" class="host-player-pill" style="display:none;"></div>
           </div>
           <div class="card-badges">
             <span id="p1-status" class="badge b-wait">等待掃碼</span>
+            <button id="p1-kick" class="btn-sm btn-danger" type="button" style="display:none;padding:4px 8px;font-size:11px;">✕ 斷開</button>
           </div>
         </div>
         <div class="qr-wrap">
-          <div id="qr-p1" class="qr-box"></div>
-          <div class="meta-col">
-            <div>單程延遲：<span id="p1-lat" class="latency-num">-- ms</span></div>
-            <div>連線類型：<strong id="p1-type">-</strong></div>
-            <div>收到按鍵次數：<strong id="p1-count">0</strong></div>
+          <div class="meta-col" style="flex:1;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>單程延遲：<span id="p1-lat" class="latency-num">-- ms</span></div>
+              <button id="p1-probe" class="btn-sm" type="button">重新測速</button>
+            </div>
+            <div>連線類型：<strong id="p1-type">-</strong> ｜ 按鍵次數：<strong id="p1-count">0</strong></div>
             <div id="p1-debug" style="font-size:11px;color:#94a3b8;">ICE: idle</div>
-            <button id="p1-probe" class="btn-sm" type="button">重新測速</button>
           </div>
         </div>
         <div id="p1-lanes" class="lanes-preview"></div>
@@ -1376,16 +1489,17 @@
           </div>
           <div class="card-badges">
             <span id="p2-status" class="badge b-wait">等待掃碼</span>
+            <button id="p2-kick" class="btn-sm btn-danger" type="button" style="display:none;padding:4px 8px;font-size:11px;">✕ 斷開</button>
           </div>
         </div>
         <div class="qr-wrap">
-          <div id="qr-p2" class="qr-box"></div>
-          <div class="meta-col">
-            <div>單程延遲：<span id="p2-lat" class="latency-num">-- ms</span></div>
-            <div>連線類型：<strong id="p2-type">-</strong></div>
-            <div>收到按鍵次數：<strong id="p2-count">0</strong></div>
+          <div class="meta-col" style="flex:1;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>單程延遲：<span id="p2-lat" class="latency-num">-- ms</span></div>
+              <button id="p2-probe" class="btn-sm" type="button">重新測速</button>
+            </div>
+            <div>連線類型：<strong id="p2-type">-</strong> ｜ 按鍵次數：<strong id="p2-count">0</strong></div>
             <div id="p2-debug" style="font-size:11px;color:#94a3b8;">ICE: idle</div>
-            <button id="p2-probe" class="btn-sm" type="button">重新測速</button>
           </div>
         </div>
         <div id="p2-lanes" class="lanes-preview"></div>
@@ -1534,6 +1648,8 @@
         <span id="ctrl-status" class="badge b-conn">連線中</span>
       </div>
       <div class="ctrl-bar-group">
+        <button id="btn-ctrl-remote" class="btn-sm ctrl-lockable" type="button" style="display:none;background:#0284c7;color:#fff;">🎮 選歌/開波</button>
+        <button id="btn-ctrl-swap" class="btn-sm ctrl-lockable" type="button" style="display:none;">⇄ 換位</button>
         <button id="btn-preview" class="btn-sm" type="button">下落: 開</button>
         <button id="btn-sfx" class="btn-sm" type="button">音效: 琴音</button>
         <button id="btn-lock" class="btn-sm btn-lock" type="button">鎖定頂欄</button>
@@ -1551,6 +1667,7 @@
       <pre id="ctrl-log-box" style="margin:0 0 8px;max-height:140px;overflow:auto;font-size:10px;line-height:1.4;color:#94a3b8;white-space:pre-wrap;word-break:break-all;user-select:text;-webkit-user-select:text;"></pre>
     </details>
     <div id="ctrl-banner" class="ctrl-banner"></div>
+    <div id="ctrl-toast" class="ctrl-toast"></div>
     <canvas id="ctrl-preview-canvas"></canvas>
     <div id="ctrl-keys" class="ctrl-keys"></div>
   </div>
@@ -1562,6 +1679,7 @@
         <span>加入遊戲房間</span>
         <span class="ver-tag js-ver-tag"></span>
       </h1>
+      <div id="lobby-notice" class="lobby-notice"></div>
       <button id="btn-lobby-profile" class="profile-pill-btn" type="button" style="width:100%;max-width:none;justify-content:space-between;padding:6px 12px 6px 6px;"></button>
       <div id="lobby-digits" class="lobby-digits">
         <div class="lobby-digit" data-pos="0"></div>
@@ -1653,8 +1771,54 @@
         <button class="quick-chip" type="button">下次贏返你 👑</button>
         <button class="quick-chip" type="button">差少少就 Full Combo!</button>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button id="btn-submit-comment" class="btn-primary" type="button" style="padding:9px 20px;font-size:14px;">送出留言</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div id="comment-remote-actions" style="display:none;gap:6px;flex-wrap:wrap;">
+          <button id="btn-comment-restart" class="btn-sm" type="button" style="background:#2563eb;color:#fff;">↻ 再來一局</button>
+          <button id="btn-comment-lobby" class="btn-sm" type="button">🏠 返大廳換歌</button>
+        </div>
+        <button id="btn-submit-comment" class="btn-primary" type="button" style="padding:9px 20px;font-size:14px;margin-left:auto;">送出留言</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手機端：1P 房主遙控選歌／開波彈窗 -->
+  <div id="remote-modal" class="app-modal">
+    <div class="app-modal-card">
+      <div class="app-modal-head">
+        <h3>🎮 1P 房主遙控</h3>
+        <button id="btn-close-remote" class="btn-sm" type="button">關閉</button>
+      </div>
+      <div class="remote-status-box">
+        <div id="remote-status-line">等待與主機同步狀態...</div>
+        <div id="remote-audio-hint" style="display:none;color:#fbbf24;font-weight:700;">⚠️ 記得先喺電腦畫面點一下「解鎖音效」，遙控開波先會有聲</div>
+      </div>
+      <div class="remote-field">
+        <label for="remote-mode">遊戲模式</label>
+        <select id="remote-mode" class="remote-select">
+          <option value="2p">雙人對戰（1P vs 2P）</option>
+          <option value="1p">單人挑戰（1P）</option>
+        </select>
+      </div>
+      <div class="remote-field">
+        <label for="remote-song">歌曲選擇</label>
+        <select id="remote-song" class="remote-select"></select>
+      </div>
+      <div class="remote-field">
+        <label for="remote-speed">速度設定</label>
+        <select id="remote-speed" class="remote-select">
+          <option value="1">1.0x 正常</option>
+          <option value="1.2">1.2x 輕快</option>
+          <option value="1.5">1.5x 高速</option>
+          <option value="1.8">1.8x 極速</option>
+          <option value="ramp">🔥 越彈越快（1.0x → 1.8x）</option>
+        </select>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+        <button id="remote-btn-start" class="btn-primary" type="button" style="width:100%;padding:13px;">▶ 開始遊戲</button>
+        <div id="remote-ingame-actions" style="display:none;gap:8px;">
+          <button id="remote-btn-restart" class="btn-primary" type="button" style="flex:1;padding:11px;font-size:14px;">↻ 1秒重開</button>
+          <button id="remote-btn-lobby" class="btn-sm btn-danger" type="button" style="padding:11px 14px;font-size:13px;">⏹ 返回大廳</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1662,15 +1826,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=4.6.1"></script>
-  <script src="./js/config-guard.js?v=4.6.1"></script>
-  <script src="./js/profiles.js?v=4.6.1"></script>
-  <script src="./js/network.js?v=4.6.1"></script>
-  <script src="./js/controller.js?v=4.6.1"></script>
-  <script src="./js/youtube-sync.js?v=4.6.1"></script>
-  <script src="./js/charts.js?v=4.6.1"></script>
-  <script src="./js/audio-engine.js?v=4.6.1"></script>
-  <script src="./js/host.js?v=4.6.1"></script>
+  <script src="./config.js?v=4.7.0"></script>
+  <script src="./js/config-guard.js?v=4.7.0"></script>
+  <script src="./js/profiles.js?v=4.7.0"></script>
+  <script src="./js/network.js?v=4.7.0"></script>
+  <script src="./js/controller.js?v=4.7.0"></script>
+  <script src="./js/youtube-sync.js?v=4.7.0"></script>
+  <script src="./js/charts.js?v=4.7.0"></script>
+  <script src="./js/audio-engine.js?v=4.7.0"></script>
+  <script src="./js/host.js?v=4.7.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -1694,6 +1858,11 @@
     let activeControllerUI = null;
     let stopLobbyWatch = null;
     let activeGameEngine = null;
+    let remoteModalInitialized = false;
+    let latestControllerLobbyState = null;
+    let activeControllerPlayer = 0;
+    let activeControllerRoomId = "";
+    let ctrlToastTimer = null;
 
     function formatSec(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -1707,6 +1876,39 @@
       const d = new Date(ts);
       const pad = (n) => String(n).padStart(2, "0");
       return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function populateSongSelectElement(selectEl, preferredVal) {
+      if (!selectEl) return;
+      const prevVal = preferredVal !== undefined ? preferredVal : selectEl.value;
+      selectEl.innerHTML = "";
+
+      const grpBuiltin = document.createElement("optgroup");
+      grpBuiltin.label = "🎹 內置合成鋼琴（離線即玩）";
+      PianoCharts.listBuiltin().forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = `${s.title} (${s.bpm} BPM)`;
+        grpBuiltin.appendChild(opt);
+      });
+      selectEl.appendChild(grpBuiltin);
+
+      const ytSongs = PianoCharts.listYouTube();
+      if (ytSongs.length > 0) {
+        const grpYt = document.createElement("optgroup");
+        grpYt.label = `🎬 YouTube 歌庫（${ytSongs.length} 首）`;
+        ytSongs.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.id;
+          opt.textContent = `🎬 ${s.title}${s.artist ? " - " + s.artist : ""} (${s.bpm} BPM)`;
+          grpYt.appendChild(opt);
+        });
+        selectEl.appendChild(grpYt);
+      }
+
+      if (prevVal && PianoCharts.list().some((s) => s.id === prevVal)) {
+        selectEl.value = prevVal;
+      }
     }
 
     function showOnlyView(viewId) {
@@ -1723,39 +1925,29 @@
         fbBadge.className = snap.val() ? "badge b-ok" : "badge b-conn";
       });
 
+      const selMode = document.getElementById("sel-mode");
       const selSong = document.getElementById("sel-song");
+      const selSpeed = document.getElementById("sel-speed");
+      const selTile = document.getElementById("sel-tile-size");
+      const btnUnlockAudio = document.getElementById("btn-unlock-audio");
+      const btnHostMute = document.getElementById("btn-host-mute");
+      const smartQrPanel = document.getElementById("smart-qr-panel");
+      const smartQrStatus = document.getElementById("smart-qr-status");
+      const playersGrid = document.getElementById("players-grid");
+      const cardP2 = document.getElementById("card-p2");
       const songsPath = ConfigGuard.getConfig("DB_PATHS.SONGS");
 
+      const hostModeKey = ConfigGuard.getStorageKey("host_mode");
+      const hostTileKey = ConfigGuard.getStorageKey("host_tile_h");
+      const hostMuteKey = ConfigGuard.getStorageKey("host_muted");
+
+      try {
+        const savedMode = localStorage.getItem(hostModeKey);
+        if (savedMode === "1p" || savedMode === "2p") selMode.value = savedMode;
+      } catch (_) {}
+
       function rebuildSongSelect() {
-        const prevVal = selSong.value;
-        selSong.innerHTML = "";
-
-        const grpBuiltin = document.createElement("optgroup");
-        grpBuiltin.label = "🎹 內置合成鋼琴（離線即玩）";
-        PianoCharts.listBuiltin().forEach((s) => {
-          const opt = document.createElement("option");
-          opt.value = s.id;
-          opt.textContent = `${s.title} (${s.bpm} BPM)`;
-          grpBuiltin.appendChild(opt);
-        });
-        selSong.appendChild(grpBuiltin);
-
-        const ytSongs = PianoCharts.listYouTube();
-        if (ytSongs.length > 0) {
-          const grpYt = document.createElement("optgroup");
-          grpYt.label = `🎬 YouTube 歌庫（${ytSongs.length} 首）`;
-          ytSongs.forEach((s) => {
-            const opt = document.createElement("option");
-            opt.value = s.id;
-            opt.textContent = `🎬 ${s.title}${s.artist ? " - " + s.artist : ""} (${s.bpm} BPM)`;
-            grpYt.appendChild(opt);
-          });
-          selSong.appendChild(grpYt);
-        }
-
-        if (prevVal && PianoCharts.list().some((s) => s.id === prevVal)) {
-          selSong.value = prevVal;
-        }
+        populateSongSelectElement(selSong);
       }
 
       rebuildSongSelect();
@@ -1763,11 +1955,18 @@
         const val = snap.val() || {};
         PianoCharts.setCloudSongs(Object.values(val));
         rebuildSongSelect();
+        broadcastLobbyState();
       });
 
       const presets = ConfigGuard.getConfig("GAME.TILE_HEIGHT_PRESETS");
       const defaultTileH = ConfigGuard.getConfig("GAME.DEFAULT_TILE_HEIGHT");
-      const selTile = document.getElementById("sel-tile-size");
+      let savedTileH = defaultTileH;
+      try {
+        const rawTile = Number(localStorage.getItem(hostTileKey));
+        if (rawTile === presets.standard || rawTile === presets.large || rawTile === presets.compact) {
+          savedTileH = rawTile;
+        }
+      } catch (_) {}
       selTile.innerHTML = "";
       [
         { label: `標準 (${presets.standard}px)`, val: presets.standard },
@@ -1777,9 +1976,67 @@
         const opt = document.createElement("option");
         opt.value = String(item.val);
         opt.textContent = item.label;
-        if (item.val === defaultTileH) opt.selected = true;
+        if (item.val === savedTileH) opt.selected = true;
         selTile.appendChild(opt);
       });
+
+      try {
+        if (localStorage.getItem(hostMuteKey) === "1") {
+          PianoAudio.setMuted(true);
+          btnHostMute.textContent = "主機音樂: 關";
+        }
+      } catch (_) {}
+
+      let hostPhase = "lobby";
+      let hostAudioUnlocked = false;
+      const connectedSlots = { 1: false, 2: false };
+
+      function syncModeAndQrUI() {
+        const mode = selMode.value === "1p" ? "1p" : "2p";
+        playersGrid.classList.toggle("mode-1p", mode === "1p");
+        cardP2.style.display = mode === "1p" ? "none" : "flex";
+        [1, 2].forEach((p) => {
+          const kickBtn = document.getElementById(`p${p}-kick`);
+          if (kickBtn) kickBtn.style.display = connectedSlots[p] ? "inline-block" : "none";
+        });
+        const openCount = mode === "1p"
+          ? (connectedSlots[1] ? 0 : 1)
+          : ((connectedSlots[1] ? 0 : 1) + (connectedSlots[2] ? 0 : 1));
+        if (openCount <= 0) {
+          smartQrPanel.style.display = "none";
+        } else {
+          smartQrPanel.style.display = "flex";
+          smartQrStatus.textContent = mode === "1p"
+            ? "單人模式：掃碼即入 1P（剩餘 1 個空位）"
+            : `雙人模式：掃碼自動分配 1P → 2P（剩餘 ${openCount} 個空位）`;
+        }
+      }
+
+      function broadcastLobbyState() {
+        if (!hostSession || !hostSession.broadcastLobbyState) return;
+        hostSession.broadcastLobbyState({
+          phase: hostPhase,
+          mode: selMode.value,
+          songId: selSong.value,
+          speed: selSpeed.value,
+          p1Connected: connectedSlots[1],
+          p2Connected: connectedSlots[2],
+          audioUnlocked: hostAudioUnlocked,
+          roomId: hostSession.roomId
+        });
+      }
+
+      function unlockHostAudio() {
+        if (hostAudioUnlocked) return;
+        PianoAudio.unlock();
+        hostAudioUnlocked = true;
+        btnUnlockAudio.classList.add("is-ready");
+        btnUnlockAudio.textContent = "🔊 音效已就緒（可手機遙控）";
+        broadcastLobbyState();
+      }
+
+      btnUnlockAudio.addEventListener("click", unlockHostAudio);
+      document.getElementById("host-view").addEventListener("pointerdown", unlockHostAudio, { once: true });
 
       const counts = { 1: 0, 2: 0 };
       const lampEls = { 1: [], 2: [] };
@@ -2078,7 +2335,9 @@
           }
         },
         onFinish(results) {
+          hostPhase = "result";
           if (hostSession) hostSession.broadcastGameEvent({ t: "game_stop" });
+          broadcastLobbyState();
           saveResultsToLeaderboard(results);
           renderResults(results);
         }
@@ -2216,9 +2475,10 @@
       }
 
       function launchGame() {
-        const mode = document.getElementById("sel-mode").value;
+        hostPhase = "playing";
+        const mode = selMode.value;
         const song = PianoCharts.getById(selSong.value);
-        const rawSpeed = document.getElementById("sel-speed").value;
+        const rawSpeed = selSpeed.value;
         const speedMode = rawSpeed === "ramp" ? "ramp" : "fixed";
         const rampStartMul = ConfigGuard.getConfig("GAME.RAMP_START_MUL");
         const rampEndMul = ConfigGuard.getConfig("GAME.RAMP_END_MUL");
@@ -2309,16 +2569,19 @@
             paused: isYT,
             initialSongMs: isYT ? (song.offsetMs || 0) : -effectiveCountdown
           });
+          broadcastLobbyState();
         }
       }
 
       function backToHostLobby() {
+        hostPhase = "lobby";
         activeGameEngine.stop();
         if (ytClock) ytClock.stop();
         stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p");
         if (hostSession) hostSession.broadcastGameEvent({ t: "game_stop" });
         resultModal.style.display = "none";
         stageEl.style.display = "none";
+        broadcastLobbyState();
       }
 
       const p1Keys = ConfigGuard.getConfig("GAME.KEY_BINDINGS_P1");
@@ -2361,11 +2624,26 @@
       });
 
       function initRoom() {
+        if (activeGameEngine && activeGameEngine.isRunning()) {
+          backToHostLobby();
+        }
         if (hostSession) hostSession.destroy();
         const roomId = PianoNetwork.randomRoomCode();
         document.getElementById("host-room-code").textContent = roomId;
 
+        hostPhase = "lobby";
+        connectedSlots[1] = false;
+        connectedSlots[2] = false;
         const baseUrl = window.location.origin + window.location.pathname;
+        const qrEl = document.getElementById("qr-smart");
+        qrEl.innerHTML = "";
+        new QRCode(qrEl, {
+          text: `${baseUrl}?room=${roomId}&p=auto`,
+          width: 132,
+          height: 132,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
         [1, 2].forEach((p) => {
           counts[p] = 0;
           playerProfiles[p] = null;
@@ -2375,27 +2653,22 @@
           const st = document.getElementById(`p${p}-status`);
           st.textContent = "等待掃碼";
           st.className = "badge b-wait";
-
-          const qrEl = document.getElementById(`qr-p${p}`);
-          qrEl.innerHTML = "";
-          const url = `${baseUrl}?room=${roomId}&p=${p}`;
-          new QRCode(qrEl, {
-            text: url,
-            width: 132,
-            height: 132,
-            correctLevel: QRCode.CorrectLevel.M
-          });
         });
         renderPlayerIdentityUI();
+        syncModeAndQrUI();
 
         hostSession = PianoNetwork.createHostSession(db, roomId, {
+          initialMode: selMode.value,
           onStatus(p, state, text) {
+            connectedSlots[p] = state === "connected";
             const el = document.getElementById(`p${p}-status`);
             el.textContent = text;
             el.className =
               state === "connected" ? "badge b-ok" :
               state === "connecting" ? "badge b-conn" :
               state === "disconnected" ? "badge b-err" : "badge b-wait";
+            syncModeAndQrUI();
+            broadcastLobbyState();
           },
           onProfile(p, prof) {
             playerProfiles[p] = prof || null;
@@ -2412,6 +2685,29 @@
             const box = document.getElementById("host-log-box");
             box.textContent += line + "\n";
             box.scrollTop = box.scrollHeight;
+          },
+          onCommand(p, cmd) {
+            if (p !== 1 || !cmd || !cmd.action) return;
+            if (cmd.action === "set_config") {
+              if (cmd.mode === "1p" || cmd.mode === "2p") {
+                selMode.value = cmd.mode;
+                try { localStorage.setItem(hostModeKey, cmd.mode); } catch (_) {}
+                if (hostSession && hostSession.setRoomMode) hostSession.setRoomMode(cmd.mode);
+              }
+              if (cmd.songId && PianoCharts.list().some((s) => s.id === cmd.songId)) {
+                selSong.value = cmd.songId;
+                renderLeaderboard();
+              }
+              if (["1", "1.2", "1.5", "1.8", "ramp"].includes(String(cmd.speed))) {
+                selSpeed.value = String(cmd.speed);
+              }
+              syncModeAndQrUI();
+              broadcastLobbyState();
+            } else if (cmd.action === "start_game" || cmd.action === "restart_game") {
+              launchGame();
+            } else if (cmd.action === "back_lobby") {
+              backToHostLobby();
+            }
           },
           onKey(p, lane, state) {
             if (activeGameEngine && activeGameEngine.isRunning()) {
@@ -2439,19 +2735,34 @@
       window.addEventListener("pagehide", cleanupHostOnExit);
       window.addEventListener("beforeunload", cleanupHostOnExit);
 
+      selMode.addEventListener("change", () => {
+        try { localStorage.setItem(hostModeKey, selMode.value); } catch (_) {}
+        if (hostSession && hostSession.setRoomMode) hostSession.setRoomMode(selMode.value);
+        syncModeAndQrUI();
+        broadcastLobbyState();
+      });
+      selSong.addEventListener("change", broadcastLobbyState);
+      selSpeed.addEventListener("change", broadcastLobbyState);
+      selTile.addEventListener("change", () => {
+        try { localStorage.setItem(hostTileKey, selTile.value); } catch (_) {}
+      });
+
       document.getElementById("btn-new-room").addEventListener("click", initRoom);
       document.getElementById("btn-start-game").addEventListener("click", launchGame);
       document.getElementById("btn-stage-restart").addEventListener("click", launchGame);
       document.getElementById("btn-stage-back").addEventListener("click", backToHostLobby);
       document.getElementById("btn-res-restart").addEventListener("click", launchGame);
       document.getElementById("btn-res-lobby").addEventListener("click", backToHostLobby);
-      document.getElementById("btn-host-mute").addEventListener("click", () => {
+      btnHostMute.addEventListener("click", () => {
         const nextMuted = !PianoAudio.isMuted();
         PianoAudio.setMuted(nextMuted);
-        document.getElementById("btn-host-mute").textContent = nextMuted ? "主機音樂: 關" : "主機音樂: 開";
+        try { localStorage.setItem(hostMuteKey, nextMuted ? "1" : "0"); } catch (_) {}
+        btnHostMute.textContent = nextMuted ? "主機音樂: 關" : "主機音樂: 開";
       });
       document.getElementById("p1-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(1));
       document.getElementById("p2-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(2));
+      document.getElementById("p1-kick").addEventListener("click", () => hostSession && hostSession.kickPlayer(1));
+      document.getElementById("p2-kick").addEventListener("click", () => hostSession && hostSession.kickPlayer(2));
       document.getElementById("btn-host-copy-log").addEventListener("click", () => {
         const txt = document.getElementById("host-log-box").textContent;
         navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert("已複製電腦端 Log"));
@@ -2626,11 +2937,12 @@
     let pendingCommentRecordId = null;
     let pendingCommentDb = null;
 
-    function openCommentModal(db, payload) {
+    function openCommentModal(db, payload, isHostPlayer) {
       if (!payload || !payload.recordId) return;
       const modal = document.getElementById("comment-modal");
       const summaryEl = document.getElementById("comment-summary");
       const inputEl = document.getElementById("comment-input");
+      const remoteActWrap = document.getElementById("comment-remote-actions");
       const lbPath = ConfigGuard.getConfig("DB_PATHS.LEADERBOARD");
       pendingCommentRecordId = payload.recordId;
       pendingCommentDb = db;
@@ -2654,6 +2966,24 @@
           modal.style.display = "none";
           pendingCommentRecordId = null;
         });
+        document.getElementById("btn-comment-restart").addEventListener("click", () => {
+          modal.style.display = "none";
+          pendingCommentRecordId = null;
+          if (activeController && activeController.sendCommand) {
+            activeController.sendCommand({ action: "restart_game" });
+          }
+        });
+        document.getElementById("btn-comment-lobby").addEventListener("click", () => {
+          modal.style.display = "none";
+          pendingCommentRecordId = null;
+          if (activeController && activeController.sendCommand) {
+            activeController.sendCommand({ action: "back_lobby" });
+          }
+        });
+      }
+
+      if (remoteActWrap) {
+        remoteActWrap.style.display = isHostPlayer ? "flex" : "none";
       }
 
       const esc = PianoProfiles.escapeHtml;
@@ -2666,7 +2996,99 @@
       modal.style.display = "flex";
     }
 
-    function startController(db, roomId, player, laneCount) {
+    function syncRemoteModalUI() {
+      const modeSel = document.getElementById("remote-mode");
+      const songSel = document.getElementById("remote-song");
+      const speedSel = document.getElementById("remote-speed");
+      const statusLine = document.getElementById("remote-status-line");
+      const audioHint = document.getElementById("remote-audio-hint");
+      const btnStart = document.getElementById("remote-btn-start");
+      const inGameWrap = document.getElementById("remote-ingame-actions");
+      if (!modeSel || !songSel || !speedSel) return;
+
+      const st = latestControllerLobbyState;
+      populateSongSelectElement(songSel, st && st.songId ? st.songId : undefined);
+      if (!st) return;
+      if (st.mode === "1p" || st.mode === "2p") modeSel.value = st.mode;
+      if (st.speed) speedSel.value = String(st.speed);
+
+      const modeLabel = st.mode === "1p" ? "單人挑戰" : "雙人對戰";
+      const phaseLabel = st.phase === "playing" ? "遊戲進行中" : (st.phase === "result" ? "結算畫面" : "大廳待命");
+      const p2Text = st.mode === "1p" ? "" : ` ｜ 2P ${st.p2Connected ? "✅" : "未連"}`;
+      statusLine.textContent = `狀態：${phaseLabel} ｜ ${modeLabel} ｜ 1P ${st.p1Connected ? "✅" : "未連"}${p2Text}`;
+      if (audioHint) {
+        audioHint.style.display = st.audioUnlocked ? "none" : "block";
+      }
+      const inLobby = st.phase === "lobby";
+      btnStart.style.display = inLobby ? "block" : "none";
+      inGameWrap.style.display = inLobby ? "none" : "flex";
+    }
+
+    function ensureRemoteModal() {
+      if (remoteModalInitialized) return;
+      remoteModalInitialized = true;
+      const modal = document.getElementById("remote-modal");
+      const modeSel = document.getElementById("remote-mode");
+      const songSel = document.getElementById("remote-song");
+      const speedSel = document.getElementById("remote-speed");
+      const btnClose = document.getElementById("btn-close-remote");
+      const btnStart = document.getElementById("remote-btn-start");
+      const btnRestart = document.getElementById("remote-btn-restart");
+      const btnLobby = document.getElementById("remote-btn-lobby");
+
+      function pushConfig() {
+        if (!activeController || !activeController.sendCommand) return;
+        activeController.sendCommand({
+          action: "set_config",
+          mode: modeSel.value,
+          songId: songSel.value,
+          speed: speedSel.value
+        });
+      }
+
+      modeSel.addEventListener("change", pushConfig);
+      songSel.addEventListener("change", pushConfig);
+      speedSel.addEventListener("change", pushConfig);
+      btnClose.addEventListener("click", () => { modal.style.display = "none"; });
+      btnStart.addEventListener("click", () => {
+        if (activeController && activeController.sendCommand) {
+          activeController.sendCommand({ action: "start_game" });
+        }
+        modal.style.display = "none";
+      });
+      btnRestart.addEventListener("click", () => {
+        if (activeController && activeController.sendCommand) {
+          activeController.sendCommand({ action: "restart_game" });
+        }
+        modal.style.display = "none";
+      });
+      btnLobby.addEventListener("click", () => {
+        if (activeController && activeController.sendCommand) {
+          activeController.sendCommand({ action: "back_lobby" });
+        }
+      });
+    }
+
+    function showControllerToast(msg) {
+      const toastEl = document.getElementById("ctrl-toast");
+      if (!toastEl) return;
+      if (ctrlToastTimer) {
+        clearTimeout(ctrlToastTimer);
+        ctrlToastTimer = null;
+      }
+      if (!msg) {
+        toastEl.style.display = "none";
+        return;
+      }
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      ctrlToastTimer = setTimeout(() => {
+        toastEl.style.display = "none";
+        ctrlToastTimer = null;
+      }, 4500);
+    }
+
+    function startController(db, roomId, player, laneCount, toastMsg) {
       if (activeControllerUI) {
         activeControllerUI.destroy();
         activeControllerUI = null;
@@ -2676,14 +3098,20 @@
         activeController = null;
       }
 
+      activeControllerPlayer = player;
+      activeControllerRoomId = roomId;
+      latestControllerLobbyState = null;
+
       ensureMobileProfileModal();
+      ensureRemoteModal();
       renderMobileProfilePills();
 
       const ctrlView = document.getElementById("ctrl-view");
       ctrlView.classList.remove("locked");
       showOnlyView("ctrl-view");
+      showControllerToast(toastMsg || "");
 
-      document.getElementById("ctrl-title").textContent = `${player}P（房 ${roomId}）`;
+      document.getElementById("ctrl-title").textContent = `${player}P${player === 1 ? " 👑" : ""}（房 ${roomId}）`;
       document.getElementById("ctrl-lat").textContent = "-- ms";
       document.getElementById("ctrl-log-box").textContent = "";
 
@@ -2693,32 +3121,87 @@
       const keysWrap = document.getElementById("ctrl-keys");
       const previewCanvas = document.getElementById("ctrl-preview-canvas");
       const btnProfile = document.getElementById("btn-ctrl-profile");
+      const btnRemote = document.getElementById("btn-ctrl-remote");
+      const btnSwap = document.getElementById("btn-ctrl-swap");
       const btnPreview = document.getElementById("btn-preview");
       const btnSfx = document.getElementById("btn-sfx");
       const btnLock = document.getElementById("btn-lock");
       const btnReconnect = document.getElementById("btn-reconnect");
       const btnLeave = document.getElementById("btn-leave-room");
 
+      btnRemote.style.display = player === 1 ? "inline-block" : "none";
+      btnSwap.style.display = "none";
+      bannerEl.style.display = "none";
+
       let latestOneWayMs = 0;
+      let exiting = false;
+
+      function exitToLobby(noticeText, prefillRoom, sendLeave) {
+        if (exiting) return;
+        exiting = true;
+        document.getElementById("comment-modal").style.display = "none";
+        document.getElementById("remote-modal").style.display = "none";
+        showControllerToast("");
+        if (activeControllerUI) {
+          activeControllerUI.destroy();
+          activeControllerUI = null;
+        }
+        if (activeController) {
+          if (sendLeave) activeController.leave();
+          else activeController.destroy();
+          activeController = null;
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.delete("p");
+        url.searchParams.delete("room");
+        url.searchParams.set("mode", "lobby");
+        window.history.replaceState({}, "", url.toString());
+        openLobby(db, laneCount, prefillRoom || "", noticeText || "");
+      }
 
       const controller = PianoNetwork.joinAsController(db, roomId, player, {
         initialProfile: PianoProfiles.getActiveProfile(),
         onStatus(state, text) {
-          statusEl.textContent = state === "host_closed" ? "主機已關閉" : text;
+          if (exiting) return;
+          statusEl.textContent = state === "host_closed" ? "主機已關閉" : (state === "kicked" ? "已被斷開" : text);
           statusEl.className =
             state === "connected" ? "badge b-ok" :
             state === "connecting" ? "badge b-conn" : "badge b-err";
-          if (state === "occupied" || state === "error" || state === "host_closed") {
-            bannerEl.textContent = text;
-            bannerEl.style.display = "block";
-            if (state === "host_closed" && activeControllerUI) {
-              activeControllerUI.releaseAllKeys();
-              activeControllerUI.setLocked(false);
-              syncLockUI();
-            }
-          } else {
-            bannerEl.style.display = "none";
+          if (state === "host_closed" || state === "kicked") {
+            exitToLobby(text, "", false);
+            return;
           }
+          if (state === "occupied") {
+            PianoNetwork.resolveAutoSlot(db, roomId, null).then((res) => {
+              if (exiting) return;
+              if (res.status === "ok" && res.player !== player) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("mode");
+                url.searchParams.set("room", roomId);
+                url.searchParams.set("p", String(res.player));
+                window.history.replaceState({}, "", url.toString());
+                startController(db, roomId, res.player, laneCount, `${player}P 已被佔用，已自動分配到 ${res.player}P！`);
+              } else {
+                exitToLobby(`房間 ${roomId} 已滿位，請稍候或輸入其他房號`, roomId, false);
+              }
+            }).catch(() => {
+              if (!exiting) exitToLobby(text, roomId, false);
+            });
+            return;
+          }
+          if (state === "error") {
+            exitToLobby(text, "", false);
+            return;
+          }
+          bannerEl.style.display = "none";
+        },
+        onLobbyState(st) {
+          if (exiting || !st) return;
+          latestControllerLobbyState = st;
+          syncRemoteModalUI();
+          const otherConnected = player === 1 ? Boolean(st.p2Connected) : Boolean(st.p1Connected);
+          const canSwap = st.mode === "2p" && st.phase === "lobby" && !otherConnected;
+          btnSwap.style.display = canSwap ? "inline-block" : "none";
         },
         onLatency(oneWayMs, connType) {
           latestOneWayMs = oneWayMs || 0;
@@ -2728,6 +3211,7 @@
           if (!activeControllerUI || !msg) return;
           if (msg.t === "game_start") {
             document.getElementById("comment-modal").style.display = "none";
+            document.getElementById("remote-modal").style.display = "none";
             const song = PianoCharts.getById(msg.songId);
             activeControllerUI.startFallingPreview({
               song,
@@ -2748,7 +3232,7 @@
             activeControllerUI.stopFallingPreview();
           } else if (msg.t === "game_result") {
             activeControllerUI.releaseAllKeys();
-            openCommentModal(db, msg);
+            openCommentModal(db, msg, player === 1);
           }
         },
         onDebug(text) {
@@ -2792,6 +3276,8 @@
         btnLock.classList.toggle("is-locked", locked);
         btnLock.textContent = locked ? "已鎖定（點此解鎖）" : "鎖定頂欄";
         btnProfile.disabled = locked;
+        btnRemote.disabled = locked;
+        btnSwap.disabled = locked;
         btnReconnect.disabled = locked;
         btnLeave.disabled = locked;
       }
@@ -2804,6 +3290,27 @@
         if (ui.isLocked()) return;
         ui.releaseAllKeys();
         window._openMobileProfileModal();
+      };
+
+      btnRemote.onclick = () => {
+        if (ui.isLocked()) return;
+        ui.releaseAllKeys();
+        syncRemoteModalUI();
+        document.getElementById("remote-modal").style.display = "flex";
+      };
+
+      btnSwap.onclick = () => {
+        if (ui.isLocked() || exiting) return;
+        const targetPlayer = player === 1 ? 2 : 1;
+        ui.releaseAllKeys();
+        controller.leave();
+        activeController = null;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("mode");
+        url.searchParams.set("room", roomId);
+        url.searchParams.set("p", String(targetPlayer));
+        window.history.replaceState({}, "", url.toString());
+        startController(db, roomId, targetPlayer, laneCount, `已切換到 ${targetPlayer}P！`);
       };
 
       btnPreview.onclick = () => {
@@ -2829,16 +3336,7 @@
 
       btnLeave.onclick = () => {
         if (ui.isLocked()) return;
-        document.getElementById("comment-modal").style.display = "none";
-        ui.destroy();
-        activeControllerUI = null;
-        controller.leave();
-        activeController = null;
-        const url = new URL(window.location.href);
-        url.searchParams.delete("p");
-        url.searchParams.set("mode", "lobby");
-        window.history.replaceState({}, "", url.toString());
-        openLobby(db, laneCount, "");
+        exitToLobby("", "", true);
       };
 
       document.getElementById("btn-ctrl-copy-log").onclick = () => {
@@ -2849,7 +3347,7 @@
 
     let lobbyKeyHandler = null;
 
-    function openLobby(db, laneCount, initialRoom) {
+    function openLobby(db, laneCount, initialRoom, noticeText) {
       if (stopLobbyWatch) {
         stopLobbyWatch();
         stopLobbyWatch = null;
@@ -2863,6 +3361,17 @@
       profileModalOnChange = null;
       document.getElementById("btn-lobby-profile").onclick = () => window._openMobileProfileModal();
       showOnlyView("lobby-view");
+
+      const noticeEl = document.getElementById("lobby-notice");
+      if (noticeEl) {
+        if (noticeText) {
+          noticeEl.textContent = noticeText;
+          noticeEl.style.display = "block";
+        } else {
+          noticeEl.textContent = "";
+          noticeEl.style.display = "none";
+        }
+      }
 
       const digitEls = Array.from(document.querySelectorAll("#lobby-digits .lobby-digit"));
       const numpadEl = document.getElementById("lobby-numpad");
@@ -2907,17 +3416,20 @@
             resetSlots("房間不存在");
             return;
           }
-          msgEl.textContent = `房間 ${code} 即時空位狀態（點選空位即可加入）：`;
+          const is1pMode = info.mode === "1p";
+          msgEl.textContent = is1pMode
+            ? `房間 ${code}（單人模式）即時空位狀態：`
+            : `房間 ${code} 即時空位狀態（點選空位即可加入）：`;
 
           const p1Open = info.p1 === "open";
           btnP1.disabled = !p1Open;
           btnP1.classList.toggle("open", p1Open);
           stP1.textContent = p1Open ? "有空位（點擊加入）" : "已佔用";
 
-          const p2Open = info.p2 === "open";
+          const p2Open = !is1pMode && info.p2 === "open";
           btnP2.disabled = !p2Open;
           btnP2.classList.toggle("open", p2Open);
-          stP2.textContent = p2Open ? "有空位（點擊加入）" : "已佔用";
+          stP2.textContent = is1pMode ? "單人模式未開放" : (p2Open ? "有空位（點擊加入）" : "已佔用");
         });
       }
 
@@ -2938,6 +3450,7 @@
       }
 
       function handlePadKey(key) {
+        if (noticeEl) noticeEl.style.display = "none";
         if (key === "clear") {
           roomCode = "";
         } else if (key === "back") {
@@ -3053,6 +3566,7 @@
       db.ref(songsPath).on("value", (snap) => {
         const val = snap.val() || {};
         PianoCharts.setCloudSongs(Object.values(val));
+        syncRemoteModalUI();
       });
 
       const params = new URLSearchParams(window.location.search);
@@ -3062,8 +3576,31 @@
 
       if (modeParam === "lobby") {
         openLobby(db, laneCount, roomParam || "");
-      } else if (roomParam && (playerParam === "1" || playerParam === "2")) {
-        startController(db, roomParam, Number(playerParam), laneCount);
+      } else if (roomParam && (playerParam === "auto" || playerParam === "1" || playerParam === "2")) {
+        const pref = playerParam === "auto" ? null : Number(playerParam);
+        PianoNetwork.resolveAutoSlot(db, roomParam, pref).then((res) => {
+          if (res.status === "ok") {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("mode");
+            url.searchParams.set("room", roomParam);
+            url.searchParams.set("p", String(res.player));
+            window.history.replaceState({}, "", url.toString());
+            const toast = res.switched
+              ? `${pref}P 已被佔用，已自動分配到 ${res.player}P！`
+              : (playerParam === "auto" ? `已自動分配到 ${res.player}P！` : "");
+            startController(db, roomParam, res.player, laneCount, toast);
+          } else if (res.status === "not_found") {
+            openLobby(db, laneCount, "", `找不到房間 ${roomParam}，請輸入新房號或重新掃碼`);
+          } else {
+            openLobby(db, laneCount, roomParam, `房間 ${roomParam} 已滿位，請稍候或輸入其他房號`);
+          }
+        }).catch(() => {
+          if (pref === 1 || pref === 2) {
+            startController(db, roomParam, pref, laneCount);
+          } else {
+            openLobby(db, laneCount, roomParam, "查詢房間時發生錯誤，請手動選擇位置");
+          }
+        });
       } else {
         startHost(db, laneCount);
       }

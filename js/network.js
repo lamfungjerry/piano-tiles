@@ -99,6 +99,7 @@
         connected: false,
         lastSeen: 0,
         lastKeySeq: 0,
+        lastCmdSeq: 0,
         pingPending: new Map(),
         rttSamples: [],
         oneWayMs: null,
@@ -175,6 +176,7 @@
       slot.transport = "none";
       slot.clientId = null;
       slot.lastKeySeq = 0;
+      slot.lastCmdSeq = 0;
       slot.remoteDescSet = false;
       slot.pendingCandidates = [];
       slot.sentCands = 0;
@@ -264,6 +266,18 @@
         if (callbacks.onKey) callbacks.onKey(player, msg.k, msg.s);
       });
 
+      fbRef.child("cmd").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || slot.clientId !== incomingId) return;
+        if (msg.seq <= slot.lastCmdSeq) return;
+        slot.lastCmdSeq = msg.seq;
+        slot.lastSeen = Date.now();
+        if (slot.transport !== "firebase") {
+          switchSlotToFirebase(slot, player, "cmd_arrived_on_fb");
+        }
+        if (callbacks.onCommand) callbacks.onCommand(player, msg);
+      });
+
       fbRef.child("pong").on("value", (snap) => {
         const msg = snap.val();
         if (!msg || slot.clientId !== incomingId) return;
@@ -327,6 +341,8 @@
 
         if (msg.t === "key") {
           if (callbacks.onKey) callbacks.onKey(player, msg.k, msg.s);
+        } else if (msg.t === "ctrl_cmd") {
+          if (callbacks.onCommand) callbacks.onCommand(player, msg);
         } else if (msg.t === "hb") {
           // Heartbeat updates lastSeen
         } else if (msg.t === "leave") {
@@ -483,6 +499,7 @@
 
     roomRef.set({
       createdAt: Date.now(),
+      mode: callbacks.initialMode || "2p",
       slots: {
         p1: { state: "open" },
         p2: { state: "open" }
@@ -505,6 +522,10 @@
       joinListeners.push({ ref: profileRef, handler: profileHandler });
     });
 
+    function setRoomMode(mode) {
+      roomRef.child("mode").set(mode || "2p");
+    }
+
     function sendGameEventToPlayer(player, payload) {
       const slot = slots[player];
       if (!slot || !slot.connected) return;
@@ -521,6 +542,35 @@
       sendGameEventToPlayer(2, payload);
     }
 
+    function sendLobbyStateToPlayer(player, payload) {
+      const slot = slots[player];
+      if (!slot || !slot.connected) return;
+      const packet = Object.assign({ t: "lobby_state", ts: Date.now() }, payload);
+      if (slot.transport === "webrtc" && slot.dc && slot.dc.readyState === "open") {
+        try { slot.dc.send(JSON.stringify(packet)); } catch (_) {}
+      } else if (slot.transport === "firebase" && slot.fbRef) {
+        slot.fbRef.child("lobby").set(packet);
+      }
+    }
+
+    function broadcastLobbyState(payload) {
+      sendLobbyStateToPlayer(1, payload);
+      sendLobbyStateToPlayer(2, payload);
+    }
+
+    function kickPlayer(player) {
+      const slot = slots[player];
+      if (!slot) return;
+      log(player, "HOST_KICKED_PLAYER");
+      sendGameEventToPlayer(player, { t: "kicked", reason: "host_kicked" });
+      teardownSlot(slot, true, "等待掃碼");
+    }
+
+    function isSlotConnected(player) {
+      const slot = slots[player];
+      return Boolean(slot && slot.connected);
+    }
+
     function destroy() {
       broadcastGameEvent({ t: "host_closed" });
       clearInterval(watchdogTimer);
@@ -532,9 +582,14 @@
 
     return {
       roomId,
+      setRoomMode,
       probeLatency: runLatencyProbe,
       broadcastGameEvent,
       sendGameEventToPlayer,
+      sendLobbyStateToPlayer,
+      broadcastLobbyState,
+      kickPlayer,
+      isSlotConnected,
       getLatency(player) {
         const slot = slots[player];
         if (!slot || !slot.connected || typeof slot.oneWayMs !== "number") return 0;
@@ -563,6 +618,7 @@
     let roomWasAlive = false;
     let transport = "none"; // "webrtc" | "firebase" | "none"
     let keySeq = 0;
+    let cmdSeq = 0;
     let remoteDescSet = false;
     let pendingCandidates = [];
     let sentCands = 0;
@@ -642,7 +698,17 @@
       cleanup();
       if (callbacks.onGameEvent) callbacks.onGameEvent({ t: "game_stop" });
       if (callbacks.onStatus) {
-        callbacks.onStatus("host_closed", "主機已關閉房間，請按「退出換房」輸入新房號");
+        callbacks.onStatus("host_closed", "主機已重新開房或關閉，請輸入新房號或重新掃碼");
+      }
+    }
+
+    function handleKicked(reason) {
+      if (destroyed) return;
+      log(`KICKED (${reason})`);
+      cleanup();
+      if (callbacks.onGameEvent) callbacks.onGameEvent({ t: "game_stop" });
+      if (callbacks.onStatus) {
+        callbacks.onStatus("kicked", "主機已斷開此手掣連線，請重新掃碼或輸入房號");
       }
     }
 
@@ -693,7 +759,17 @@
           handleHostClosed("fb_signal");
           return;
         }
+        if (msg.t === "kicked") {
+          handleKicked("fb_kicked");
+          return;
+        }
         if (callbacks.onGameEvent) callbacks.onGameEvent(msg);
+      });
+
+      fbRef.child("lobby").on("value", (snap) => {
+        const msg = snap.val();
+        if (!msg || transport !== "firebase") return;
+        if (callbacks.onLobbyState) callbacks.onLobbyState(msg);
       });
 
       fbRef.child("status").set({ mode: "firebase", clientId, ts: Date.now() });
@@ -836,6 +912,10 @@
               if (callbacks.onLatency) callbacks.onLatency(msg.oneWay, msg.connType);
             } else if (msg.t === "host_closed") {
               handleHostClosed("dc_signal");
+            } else if (msg.t === "kicked") {
+              handleKicked("dc_kicked");
+            } else if (msg.t === "lobby_state") {
+              if (callbacks.onLobbyState) callbacks.onLobbyState(msg);
             } else if (msg.t === "game_start" || msg.t === "game_sync" || msg.t === "game_stop" || msg.t === "game_result") {
               if (callbacks.onGameEvent) callbacks.onGameEvent(msg);
             }
@@ -893,6 +973,20 @@
         }
         return false;
       },
+      sendCommand(cmdPayload) {
+        const payload = Object.assign({ t: "ctrl_cmd", ts: Date.now() }, cmdPayload || {});
+        if (transport === "webrtc" && dc && dc.readyState === "open") {
+          dc.send(JSON.stringify(payload));
+          return true;
+        }
+        if (transport === "firebase") {
+          cmdSeq += 1;
+          payload.seq = cmdSeq;
+          fbRef.child("cmd").set(payload);
+          return true;
+        }
+        return false;
+      },
       setProfile(profile) {
         currentProfile = profile || null;
         pushProfileToRoom();
@@ -918,19 +1012,52 @@
     };
   }
 
+  async function resolveAutoSlot(db, roomId, preferredPlayer) {
+    const roomsPath = ConfigGuard.getConfig("DB_PATHS.ROOMS");
+    const snap = await db.ref(`${roomsPath}/${roomId}`).once("value");
+    if (!snap.exists()) {
+      return { status: "not_found", mode: "2p" };
+    }
+    const val = snap.val() || {};
+    const mode = val.mode === "1p" ? "1p" : "2p";
+    const slots = val.slots || {};
+    const states = {
+      1: (slots.p1 && slots.p1.state) || "open",
+      2: (slots.p2 && slots.p2.state) || "open"
+    };
+    const allowed = mode === "1p" ? [1] : [1, 2];
+    const pref = Number(preferredPlayer);
+    if (allowed.includes(pref) && states[pref] === "open") {
+      return { status: "ok", player: pref, switched: false, mode };
+    }
+    for (let i = 0; i < allowed.length; i++) {
+      const candidate = allowed[i];
+      if (states[candidate] === "open") {
+        return {
+          status: "ok",
+          player: candidate,
+          switched: Boolean(pref && pref !== candidate),
+          mode
+        };
+      }
+    }
+    return { status: "full", mode };
+  }
+
   function watchRoomSlots(db, roomId, callback) {
     const roomsPath = ConfigGuard.getConfig("DB_PATHS.ROOMS");
     const roomRef = db.ref(`${roomsPath}/${roomId}`);
     const handler = (snap) => {
       if (!snap.exists()) {
-        callback({ exists: false, p1: "unknown", p2: "unknown" });
+        callback({ exists: false, mode: "2p", p1: "unknown", p2: "unknown" });
         return;
       }
       const val = snap.val() || {};
+      const mode = val.mode === "1p" ? "1p" : "2p";
       const slots = val.slots || {};
       const p1State = (slots.p1 && slots.p1.state) || "open";
       const p2State = (slots.p2 && slots.p2.state) || "open";
-      callback({ exists: true, p1: p1State, p2: p2State });
+      callback({ exists: true, mode, p1: p1State, p2: p2State });
     };
     roomRef.on("value", handler);
     return () => roomRef.off("value", handler);
@@ -940,6 +1067,7 @@
     randomRoomCode,
     createHostSession,
     joinAsController,
+    resolveAutoSlot,
     watchRoomSlots
   };
 })();
