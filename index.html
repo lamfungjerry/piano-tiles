@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>鋼琴塊兒 Web — Phase 3 雙人／單人街機音遊</title>
+  <title>鋼琴塊兒 Web — 1–4 人派對街機音遊</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -391,8 +391,109 @@
       justify-content: center;
     }
     #stage-body.battle-2p .yt-video-box,
-    #stage-body.battle-2p #yt-sync-status {
+    #stage-body.battle-2p #yt-sync-status,
+    #stage-body.party-local .yt-video-box,
+    #stage-body.party-local #yt-sync-status {
       display: none;
+    }
+    #stage-body.party-yt,
+    #stage-body.party-local {
+      flex-direction: column;
+    }
+    #stage-body.party-yt #stage-yt-panel,
+    #stage-body.party-local #stage-yt-panel {
+      display: flex;
+      order: -1;
+      width: 100%;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      border-left: 0;
+      border-bottom: 1px solid #1e293b;
+      background: #0b1220;
+      flex-shrink: 0;
+    }
+    #stage-body.party-yt .yt-video-box {
+      width: 168px;
+      min-width: 168px;
+    }
+    #stage-body.party-yt #yt-sync-status {
+      max-width: 168px;
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+    .party-hud-card {
+      display: none;
+      flex: 1;
+      min-width: 0;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #stage-body.party-yt .party-hud-card,
+    #stage-body.party-local .party-hud-card {
+      display: flex;
+    }
+    .party-hud-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: flex-start;
+      flex-shrink: 0;
+    }
+    .party-rank-strip {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 8px;
+    }
+    .party-rank-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1.5px solid #334155;
+      min-width: 0;
+    }
+    .party-rank-pill.rank-1 {
+      border-color: #facc15;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
+    }
+    .party-rank-medal {
+      font-size: 16px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .party-rank-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .party-rank-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .party-rank-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .party-rank-score {
+      font-size: 18px;
+      font-weight: 900;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
     }
     .yt-video-box {
       width: 100%;
@@ -661,6 +762,8 @@
     .result-card {
       width: 100%;
       max-width: 640px;
+      max-height: 92vh;
+      overflow-y: auto;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 20px;
@@ -668,6 +771,9 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+    }
+    .result-card.party-results {
+      max-width: 880px;
     }
     .result-winner {
       text-align: center;
@@ -677,18 +783,22 @@
     }
     .result-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
       gap: 14px;
     }
     .result-player-box {
       background: #0f172a;
-      border: 1px solid #334155;
+      border: 1.5px solid #334155;
       border-radius: 14px;
       padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 6px;
       font-size: 14px;
+    }
+    .result-player-box.rank-1 {
+      border-color: #facc15;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.25);
     }
     .result-score-big {
       font-size: 32px;
@@ -1412,7 +1522,7 @@
         <span id="host-fb-badge" class="badge b-conn">Firebase 連線中</span>
         <button id="btn-unlock-audio" class="btn-sm audio-unlock-btn" type="button">🔊 點此解鎖音效（手機遙控必按）</button>
         <button id="btn-new-room" class="btn-sm" type="button">換新房號</button>
-        <a href="./admin.html?v=4.7.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
+        <a href="./admin.html?v=4.8.0" target="_blank" class="btn-sm" style="text-decoration:none;background:#0284c7;color:#fff;">⚙ 管理歌庫</a>
       </div>
     </div>
 
@@ -1420,8 +1530,10 @@
       <div class="setup-group">
         <label for="sel-mode">模式：</label>
         <select id="sel-mode" class="setup-select">
-          <option value="2p">雙人對戰（1P vs 2P）</option>
           <option value="1p">單人挑戰（1P）</option>
+          <option value="2p" selected>雙人對戰（1P vs 2P）</option>
+          <option value="3p">三人派對（1P–3P）</option>
+          <option value="4p">四人派對（1P–4P）</option>
         </select>
 
         <label for="sel-song">歌曲：</label>
@@ -1484,7 +1596,7 @@
       <div class="player-card" id="card-p2">
         <div class="card-top">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <h2>2P 手掣（右）</h2>
+            <h2>2P 手掣</h2>
             <div id="p2-profile-pill" class="host-player-pill" style="display:none;"></div>
           </div>
           <div class="card-badges">
@@ -1503,6 +1615,54 @@
           </div>
         </div>
         <div id="p2-lanes" class="lanes-preview"></div>
+      </div>
+
+      <div class="player-card" id="card-p3" style="display:none;">
+        <div class="card-top">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <h2>3P 手掣</h2>
+            <div id="p3-profile-pill" class="host-player-pill" style="display:none;"></div>
+          </div>
+          <div class="card-badges">
+            <span id="p3-status" class="badge b-wait">等待掃碼</span>
+            <button id="p3-kick" class="btn-sm btn-danger" type="button" style="display:none;padding:4px 8px;font-size:11px;">✕ 斷開</button>
+          </div>
+        </div>
+        <div class="qr-wrap">
+          <div class="meta-col" style="flex:1;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>單程延遲：<span id="p3-lat" class="latency-num">-- ms</span></div>
+              <button id="p3-probe" class="btn-sm" type="button">重新測速</button>
+            </div>
+            <div>連線類型：<strong id="p3-type">-</strong> ｜ 按鍵次數：<strong id="p3-count">0</strong></div>
+            <div id="p3-debug" style="font-size:11px;color:#94a3b8;">ICE: idle</div>
+          </div>
+        </div>
+        <div id="p3-lanes" class="lanes-preview"></div>
+      </div>
+
+      <div class="player-card" id="card-p4" style="display:none;">
+        <div class="card-top">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <h2>4P 手掣</h2>
+            <div id="p4-profile-pill" class="host-player-pill" style="display:none;"></div>
+          </div>
+          <div class="card-badges">
+            <span id="p4-status" class="badge b-wait">等待掃碼</span>
+            <button id="p4-kick" class="btn-sm btn-danger" type="button" style="display:none;padding:4px 8px;font-size:11px;">✕ 斷開</button>
+          </div>
+        </div>
+        <div class="qr-wrap">
+          <div class="meta-col" style="flex:1;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>單程延遲：<span id="p4-lat" class="latency-num">-- ms</span></div>
+              <button id="p4-probe" class="btn-sm" type="button">重新測速</button>
+            </div>
+            <div>連線類型：<strong id="p4-type">-</strong> ｜ 按鍵次數：<strong id="p4-count">0</strong></div>
+            <div id="p4-debug" style="font-size:11px;color:#94a3b8;">ICE: idle</div>
+          </div>
+        </div>
+        <div id="p4-lanes" class="lanes-preview"></div>
       </div>
     </div>
 
@@ -1621,6 +1781,13 @@
             <div id="b2-tug-spark" class="b2-tug-spark"></div>
           </div>
         </div>
+        <div id="party-hud-card" class="party-hud-card">
+          <div class="party-hud-meta">
+            <div id="party-timer" class="b2-timer" style="font-size:22px;">0:00</div>
+            <span id="party-speed-badge" class="b2-speed-badge">1.0x</span>
+          </div>
+          <div id="party-rank-strip" class="party-rank-strip"></div>
+        </div>
       </aside>
     </div>
   </div>
@@ -1690,12 +1857,20 @@
       <div id="lobby-msg" class="lobby-msg">請用下方數字鍵輸入電腦畫面上嘅 4 位房號</div>
       <div class="slot-pick-grid">
         <button id="btn-pick-p1" class="slot-btn" type="button" disabled>
-          <span>加入 1P（左）</span>
+          <span>加入 1P 👑</span>
           <span id="pick-p1-state" style="font-size:12px;opacity:0.85;">等待輸入</span>
         </button>
         <button id="btn-pick-p2" class="slot-btn" type="button" disabled>
-          <span>加入 2P（右）</span>
+          <span>加入 2P</span>
           <span id="pick-p2-state" style="font-size:12px;opacity:0.85;">等待輸入</span>
+        </button>
+        <button id="btn-pick-p3" class="slot-btn" type="button" disabled style="display:none;">
+          <span>加入 3P</span>
+          <span id="pick-p3-state" style="font-size:12px;opacity:0.85;">等待輸入</span>
+        </button>
+        <button id="btn-pick-p4" class="slot-btn" type="button" disabled style="display:none;">
+          <span>加入 4P</span>
+          <span id="pick-p4-state" style="font-size:12px;opacity:0.85;">等待輸入</span>
         </button>
       </div>
       <div id="lobby-numpad" class="numpad-grid">
@@ -1795,8 +1970,10 @@
       <div class="remote-field">
         <label for="remote-mode">遊戲模式</label>
         <select id="remote-mode" class="remote-select">
-          <option value="2p">雙人對戰（1P vs 2P）</option>
           <option value="1p">單人挑戰（1P）</option>
+          <option value="2p">雙人對戰（1P vs 2P）</option>
+          <option value="3p">三人派對（1P–3P）</option>
+          <option value="4p">四人派對（1P–4P）</option>
         </select>
       </div>
       <div class="remote-field">
@@ -1826,15 +2003,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="./config.js?v=4.7.0"></script>
-  <script src="./js/config-guard.js?v=4.7.0"></script>
-  <script src="./js/profiles.js?v=4.7.0"></script>
-  <script src="./js/network.js?v=4.7.0"></script>
-  <script src="./js/controller.js?v=4.7.0"></script>
-  <script src="./js/youtube-sync.js?v=4.7.0"></script>
-  <script src="./js/charts.js?v=4.7.0"></script>
-  <script src="./js/audio-engine.js?v=4.7.0"></script>
-  <script src="./js/host.js?v=4.7.0"></script>
+  <script src="./config.js?v=4.8.0"></script>
+  <script src="./js/config-guard.js?v=4.8.0"></script>
+  <script src="./js/profiles.js?v=4.8.0"></script>
+  <script src="./js/network.js?v=4.8.0"></script>
+  <script src="./js/controller.js?v=4.8.0"></script>
+  <script src="./js/youtube-sync.js?v=4.8.0"></script>
+  <script src="./js/charts.js?v=4.8.0"></script>
+  <script src="./js/audio-engine.js?v=4.8.0"></script>
+  <script src="./js/host.js?v=4.8.0"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -1911,6 +2088,29 @@
       }
     }
 
+    const ALL_PLAYERS = [1, 2, 3, 4];
+    const PLAYER_COLORS = { 1: "#ec4899", 2: "#4ade80", 3: "#38bdf8", 4: "#facc15" };
+
+    function normalizeGameMode(m) {
+      return (m === "1p" || m === "2p" || m === "3p" || m === "4p") ? m : "2p";
+    }
+
+    function getAllowedPlayers(mode) {
+      const m = normalizeGameMode(mode);
+      if (m === "1p") return [1];
+      if (m === "3p") return [1, 2, 3];
+      if (m === "4p") return [1, 2, 3, 4];
+      return [1, 2];
+    }
+
+    function getModeLabel(mode) {
+      const m = normalizeGameMode(mode);
+      if (m === "1p") return "單人挑戰";
+      if (m === "3p") return "三人派對";
+      if (m === "4p") return "四人派對";
+      return "雙人對戰";
+    }
+
     function showOnlyView(viewId) {
       document.getElementById("host-view").style.display = viewId === "host-view" ? "block" : "none";
       document.getElementById("ctrl-view").style.display = viewId === "ctrl-view" ? "flex" : "none";
@@ -1934,7 +2134,6 @@
       const smartQrPanel = document.getElementById("smart-qr-panel");
       const smartQrStatus = document.getElementById("smart-qr-status");
       const playersGrid = document.getElementById("players-grid");
-      const cardP2 = document.getElementById("card-p2");
       const songsPath = ConfigGuard.getConfig("DB_PATHS.SONGS");
 
       const hostModeKey = ConfigGuard.getStorageKey("host_mode");
@@ -1943,7 +2142,9 @@
 
       try {
         const savedMode = localStorage.getItem(hostModeKey);
-        if (savedMode === "1p" || savedMode === "2p") selMode.value = savedMode;
+        if (savedMode === "1p" || savedMode === "2p" || savedMode === "3p" || savedMode === "4p") {
+          selMode.value = savedMode;
+        }
       } catch (_) {}
 
       function rebuildSongSelect() {
@@ -1989,26 +2190,27 @@
 
       let hostPhase = "lobby";
       let hostAudioUnlocked = false;
-      const connectedSlots = { 1: false, 2: false };
+      const connectedSlots = { 1: false, 2: false, 3: false, 4: false };
 
       function syncModeAndQrUI() {
-        const mode = selMode.value === "1p" ? "1p" : "2p";
+        const mode = normalizeGameMode(selMode.value);
+        const allowed = getAllowedPlayers(mode);
         playersGrid.classList.toggle("mode-1p", mode === "1p");
-        cardP2.style.display = mode === "1p" ? "none" : "flex";
-        [1, 2].forEach((p) => {
+        ALL_PLAYERS.forEach((p) => {
+          const card = document.getElementById(`card-p${p}`);
+          if (card) card.style.display = allowed.includes(p) ? "flex" : "none";
           const kickBtn = document.getElementById(`p${p}-kick`);
           if (kickBtn) kickBtn.style.display = connectedSlots[p] ? "inline-block" : "none";
         });
-        const openCount = mode === "1p"
-          ? (connectedSlots[1] ? 0 : 1)
-          : ((connectedSlots[1] ? 0 : 1) + (connectedSlots[2] ? 0 : 1));
+        const openCount = allowed.filter((p) => !connectedSlots[p]).length;
         if (openCount <= 0) {
           smartQrPanel.style.display = "none";
         } else {
           smartQrPanel.style.display = "flex";
+          const maxP = allowed[allowed.length - 1];
           smartQrStatus.textContent = mode === "1p"
             ? "單人模式：掃碼即入 1P（剩餘 1 個空位）"
-            : `雙人模式：掃碼自動分配 1P → 2P（剩餘 ${openCount} 個空位）`;
+            : `${getModeLabel(mode)}：掃碼自動分配 1P → ${maxP}P（剩餘 ${openCount} 個空位）`;
         }
       }
 
@@ -2016,11 +2218,17 @@
         if (!hostSession || !hostSession.broadcastLobbyState) return;
         hostSession.broadcastLobbyState({
           phase: hostPhase,
-          mode: selMode.value,
+          mode: normalizeGameMode(selMode.value),
           songId: selSong.value,
           speed: selSpeed.value,
           p1Connected: connectedSlots[1],
           p2Connected: connectedSlots[2],
+          connectedSlots: {
+            1: connectedSlots[1],
+            2: connectedSlots[2],
+            3: connectedSlots[3],
+            4: connectedSlots[4]
+          },
           audioUnlocked: hostAudioUnlocked,
           roomId: hostSession.roomId
         });
@@ -2038,10 +2246,10 @@
       btnUnlockAudio.addEventListener("click", unlockHostAudio);
       document.getElementById("host-view").addEventListener("pointerdown", unlockHostAudio, { once: true });
 
-      const counts = { 1: 0, 2: 0 };
-      const lampEls = { 1: [], 2: [] };
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      const lampEls = { 1: [], 2: [], 3: [], 4: [] };
 
-      [1, 2].forEach((p) => {
+      ALL_PLAYERS.forEach((p) => {
         const container = document.getElementById(`p${p}-lanes`);
         container.style.gridTemplateColumns = `repeat(${laneCount}, 1fr)`;
         for (let i = 0; i < laneCount; i++) {
@@ -2096,9 +2304,12 @@
       const lbCountTagEl = document.getElementById("lb-count-tag");
       const lbTabSongBtn = document.getElementById("lb-tab-song");
       const lbTabAllBtn = document.getElementById("lb-tab-all");
+      const partyTimerEl = document.getElementById("party-timer");
+      const partySpeedBadgeEl = document.getElementById("party-speed-badge");
+      const partyRankStripEl = document.getElementById("party-rank-strip");
       const lbPath = ConfigGuard.getConfig("DB_PATHS.LEADERBOARD");
       const lbMaxEntries = ConfigGuard.getConfig("LEADERBOARD.MAX_ENTRIES");
-      const playerProfiles = { 1: null, 2: null };
+      const playerProfiles = { 1: null, 2: null, 3: null, 4: null };
       let lbAllEntries = [];
       let lbTab = "song";
       let ytClock = null;
@@ -2116,7 +2327,7 @@
       }
 
       function renderPlayerIdentityUI() {
-        [1, 2].forEach((p) => {
+        ALL_PLAYERS.forEach((p) => {
           const prof = playerProfiles[p];
           const pill = document.getElementById(`p${p}-profile-pill`);
           if (pill) {
@@ -2196,7 +2407,7 @@
                   ${item.speedLabel ? `<span class="lb-tag">${esc(item.speedLabel)}</span>` : ""}
                 </div>
                 <div class="lb-sub-line">
-                  <span>${item.mode === "2p" ? "雙人對戰" : "單人挑戰"}</span>
+                  <span>${getModeLabel(item.mode)}</span>
                   <span>${item.maxCombo || 0} 連擊</span>
                   <span>${esc(formatDateTime(item.createdAt))}</span>
                 </div>
@@ -2332,6 +2543,28 @@
             b2RunP2.style.left = `${p2Pos.toFixed(1)}%`;
             b2TugP1.style.width = `${p1Pct}%`;
             b2TugSpark.style.left = `${p1Pct}%`;
+          } else if ((info.mode === "3p" || info.mode === "4p") && Array.isArray(info.playersSummary)) {
+            partyTimerEl.textContent = formatSec(info.remainingSec);
+            partyTimerEl.classList.toggle("urgent", info.remainingSec > 0 && info.remainingSec <= 10);
+            if (info.inWarmup) {
+              partySpeedBadgeEl.textContent = "🎯 熱身中";
+              partySpeedBadgeEl.className = "b2-speed-badge warmup";
+            } else if (info.speedMode === "ramp") {
+              partySpeedBadgeEl.textContent = `🔥 ${(info.currentSpeedMul || 1).toFixed(2)}x`;
+              partySpeedBadgeEl.className = "b2-speed-badge ramp";
+            } else {
+              partySpeedBadgeEl.textContent = `${(info.currentSpeedMul || 1).toFixed(1)}x`;
+              partySpeedBadgeEl.className = "b2-speed-badge";
+            }
+            const sorted = info.playersSummary.slice().sort((a, b) => (b.score - a.score) || (b.accuracy - a.accuracy) || (a.player - b.player));
+            const medals = ["🥇", "🥈", "🥉", "#4"];
+            const esc = PianoProfiles.escapeHtml;
+            partyRankStripEl.innerHTML = sorted.map((item, idx) => {
+              const prof = playerProfiles[item.player];
+              const av = PianoProfiles.renderAvatarHtml(prof, `${item.player}P`, 24);
+              const isTop = idx === 0 && item.score > 0;
+              return `<div class="party-rank-pill${isTop ? " rank-1" : ""}"><span class="party-rank-medal">${medals[idx] || "#" + (idx + 1)}</span>${av}<div class="party-rank-info"><div class="party-rank-name">${esc(getPlayerName(item.player))}</div><div class="party-rank-sub">${item.combo} 連 · ${item.accuracy}%</div></div><div class="party-rank-score">${item.score}</div></div>`;
+            }).join("");
           }
         },
         onFinish(results) {
@@ -2344,13 +2577,15 @@
       });
 
       function getWinnerText(results) {
-        if (results.mode === "2p" && results.summary.length === 2) {
-          const s1 = results.summary[0];
-          const s2 = results.summary[1];
-          const diff = Math.abs(s1.score - s2.score);
-          if (s1.score > s2.score) return `🏆 ${getPlayerName(1)} 勝出！（領先 ${diff} 分）`;
-          if (s2.score > s1.score) return `🏆 ${getPlayerName(2)} 勝出！（領先 ${diff} 分）`;
-          return "🤝 平手！勢均力敵！";
+        if (results.summary.length >= 2) {
+          const ranked = results.summary.slice().sort((a, b) => (b.score - a.score) || (b.accuracy - a.accuracy));
+          const first = ranked[0];
+          const second = ranked[1];
+          if (first.score === second.score) {
+            return "🤝 平手！勢均力敵！";
+          }
+          const diff = first.score - second.score;
+          return `🏆 ${getPlayerName(first.player)} 奪冠！（領先第 2 名 +${diff} 分）`;
         }
         return `🎹 ${results.song.title} 演奏完成！`;
       }
@@ -2377,7 +2612,7 @@
             playerName: getPlayerName(item.player),
             avatarType: prof ? prof.avatarType : "emoji",
             avatarValue: prof ? prof.avatarValue : `${item.player}P`,
-            color: prof ? prof.color : (item.player === 1 ? "#ec4899" : "#4ade80"),
+            color: prof ? prof.color : (PLAYER_COLORS[item.player] || "#38bdf8"),
             score: item.score,
             accuracy: item.accuracy,
             maxCombo: item.maxCombo,
@@ -2414,13 +2649,19 @@
       function renderResults(results) {
         const winnerEl = document.getElementById("result-winner");
         const gridEl = document.getElementById("result-grid");
+        const resultCard = resultModal.querySelector(".result-card");
+        if (resultCard) resultCard.classList.toggle("party-results", results.summary.length >= 3);
         gridEl.innerHTML = "";
         winnerEl.textContent = getWinnerText(results);
 
         const esc = PianoProfiles.escapeHtml;
         const isYT = results.song && results.song.source === "youtube";
         const curOffset = Number(results.song && results.song.offsetMs) || 0;
-        results.summary.forEach((item) => {
+        const ranked = results.summary.length >= 2
+          ? results.summary.slice().sort((a, b) => (b.score - a.score) || (b.accuracy - a.accuracy) || (b.maxCombo - a.maxCombo))
+          : results.summary;
+        const medals = ["🥇 第 1 名", "🥈 第 2 名", "🥉 第 3 名", "#4 第 4 名"];
+        ranked.forEach((item, idx) => {
           const prof = playerProfiles[item.player];
           const avatarHtml = PianoProfiles.renderAvatarHtml(prof, `${item.player}P`, 36);
           const err = Number(item.avgTimingErrMs) || 0;
@@ -2439,9 +2680,13 @@
               timingHtml += `<div style="color:#facc15;font-size:11px;line-height:1.4;">💡 建議去管理頁微調此歌偏移 ${signDelta}ms（改為 ${nextOff}ms）</div>`;
             }
           }
+          const rankBadge = ranked.length >= 2
+            ? `<div style="font-size:12px;font-weight:800;color:${idx === 0 ? "#facc15" : "#94a3b8"};">${medals[idx] || "#" + (idx + 1)}</div>`
+            : "";
           const box = document.createElement("div");
-          box.className = "result-player-box";
+          box.className = "result-player-box" + (ranked.length >= 2 && idx === 0 && item.score > 0 ? " rank-1" : "");
           box.innerHTML = `
+            ${rankBadge}
             <div style="display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;">
               ${avatarHtml}
               <span>${esc(getPlayerName(item.player))} 成績</span>
@@ -2476,7 +2721,8 @@
 
       function launchGame() {
         hostPhase = "playing";
-        const mode = selMode.value;
+        const mode = normalizeGameMode(selMode.value);
+        const isParty = mode === "3p" || mode === "4p";
         const song = PianoCharts.getById(selSong.value);
         const rawSpeed = selSpeed.value;
         const speedMode = rawSpeed === "ramp" ? "ramp" : "fixed";
@@ -2490,7 +2736,7 @@
           ? `🔥 越彈越快 (${rampStartMul.toFixed(1)}x→${rampEndMul.toFixed(1)}x)`
           : `${speedMul}x`;
 
-        stageSongTitle.textContent = `${isYT ? "🎬 " : ""}${song.title} · ${mode === "2p" ? "雙人對戰" : "單人模式"} · ${speedLabel}`;
+        stageSongTitle.textContent = `${isYT ? "🎬 " : ""}${song.title} · ${getModeLabel(mode)} · ${speedLabel}`;
         remainTimeEl.textContent = `剩餘 ${formatSec(Math.ceil(song.durationMs / 1000))}`;
         vsWrapEl.style.display = mode === "2p" ? "flex" : "none";
         vsBarP1.style.width = "50%";
@@ -2520,13 +2766,20 @@
         b2RunP2.style.left = "6%";
         b2TugP1.style.width = "50%";
         b2TugSpark.style.left = "50%";
+        partyTimerEl.textContent = formatSec(Math.ceil(song.durationMs / 1000));
+        partyRankStripEl.innerHTML = "";
 
         renderPlayerIdentityUI();
-        const playerNames = { 1: getPlayerStageName(1), 2: getPlayerStageName(2) };
-        stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p");
+        const playerNames = {
+          1: getPlayerStageName(1),
+          2: getPlayerStageName(2),
+          3: getPlayerStageName(3),
+          4: getPlayerStageName(4)
+        };
+        stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p", "party-yt", "party-local");
         const centerReserveW = mode === "2p" ? 332 : 0;
         if (isYT) {
-          stageBodyEl.classList.add(mode === "2p" ? "yt-2p" : "yt-1p");
+          stageBodyEl.classList.add(isParty ? "party-yt" : (mode === "2p" ? "yt-2p" : "yt-1p"));
           yt1pCardEl.style.display = mode === "1p" ? "flex" : "none";
           const clock = ensureYouTubeClock();
           const ytPlaybackRate = speedMode === "ramp" ? 1.0 : speedMul;
@@ -2550,6 +2803,7 @@
           if (ytClock) ytClock.stop();
           yt1pCardEl.style.display = "none";
           if (mode === "2p") stageBodyEl.classList.add("battle-2p");
+          else if (isParty) stageBodyEl.classList.add("party-local");
           activeGameEngine.start({ mode, song, speedMul, speedMode, tileHeight, centerReserveW, playerNames });
         }
 
@@ -2577,7 +2831,7 @@
         hostPhase = "lobby";
         activeGameEngine.stop();
         if (ytClock) ytClock.stop();
-        stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p");
+        stageBodyEl.classList.remove("yt-1p", "yt-2p", "battle-2p", "party-yt", "party-local");
         if (hostSession) hostSession.broadcastGameEvent({ t: "game_stop" });
         resultModal.style.display = "none";
         stageEl.style.display = "none";
@@ -2632,8 +2886,7 @@
         document.getElementById("host-room-code").textContent = roomId;
 
         hostPhase = "lobby";
-        connectedSlots[1] = false;
-        connectedSlots[2] = false;
+        ALL_PLAYERS.forEach((p) => { connectedSlots[p] = false; });
         const baseUrl = window.location.origin + window.location.pathname;
         const qrEl = document.getElementById("qr-smart");
         qrEl.innerHTML = "";
@@ -2644,7 +2897,7 @@
           correctLevel: QRCode.CorrectLevel.M
         });
 
-        [1, 2].forEach((p) => {
+        ALL_PLAYERS.forEach((p) => {
           counts[p] = 0;
           playerProfiles[p] = null;
           document.getElementById(`p${p}-count`).textContent = "0";
@@ -2689,7 +2942,7 @@
           onCommand(p, cmd) {
             if (p !== 1 || !cmd || !cmd.action) return;
             if (cmd.action === "set_config") {
-              if (cmd.mode === "1p" || cmd.mode === "2p") {
+              if (cmd.mode === "1p" || cmd.mode === "2p" || cmd.mode === "3p" || cmd.mode === "4p") {
                 selMode.value = cmd.mode;
                 try { localStorage.setItem(hostModeKey, cmd.mode); } catch (_) {}
                 if (hostSession && hostSession.setRoomMode) hostSession.setRoomMode(cmd.mode);
@@ -2759,10 +3012,12 @@
         try { localStorage.setItem(hostMuteKey, nextMuted ? "1" : "0"); } catch (_) {}
         btnHostMute.textContent = nextMuted ? "主機音樂: 關" : "主機音樂: 開";
       });
-      document.getElementById("p1-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(1));
-      document.getElementById("p2-probe").addEventListener("click", () => hostSession && hostSession.probeLatency(2));
-      document.getElementById("p1-kick").addEventListener("click", () => hostSession && hostSession.kickPlayer(1));
-      document.getElementById("p2-kick").addEventListener("click", () => hostSession && hostSession.kickPlayer(2));
+      ALL_PLAYERS.forEach((p) => {
+        const probeBtn = document.getElementById(`p${p}-probe`);
+        if (probeBtn) probeBtn.addEventListener("click", () => hostSession && hostSession.probeLatency(p));
+        const kickBtn = document.getElementById(`p${p}-kick`);
+        if (kickBtn) kickBtn.addEventListener("click", () => hostSession && hostSession.kickPlayer(p));
+      });
       document.getElementById("btn-host-copy-log").addEventListener("click", () => {
         const txt = document.getElementById("host-log-box").textContent;
         navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert("已複製電腦端 Log"));
@@ -3009,13 +3264,15 @@
       const st = latestControllerLobbyState;
       populateSongSelectElement(songSel, st && st.songId ? st.songId : undefined);
       if (!st) return;
-      if (st.mode === "1p" || st.mode === "2p") modeSel.value = st.mode;
+      const mode = normalizeGameMode(st.mode);
+      modeSel.value = mode;
       if (st.speed) speedSel.value = String(st.speed);
 
-      const modeLabel = st.mode === "1p" ? "單人挑戰" : "雙人對戰";
+      const allowed = getAllowedPlayers(mode);
+      const connMap = st.connectedSlots || { 1: Boolean(st.p1Connected), 2: Boolean(st.p2Connected), 3: false, 4: false };
       const phaseLabel = st.phase === "playing" ? "遊戲進行中" : (st.phase === "result" ? "結算畫面" : "大廳待命");
-      const p2Text = st.mode === "1p" ? "" : ` ｜ 2P ${st.p2Connected ? "✅" : "未連"}`;
-      statusLine.textContent = `狀態：${phaseLabel} ｜ ${modeLabel} ｜ 1P ${st.p1Connected ? "✅" : "未連"}${p2Text}`;
+      const slotSummary = allowed.map((p) => `${p}P ${connMap[p] ? "✅" : "未連"}`).join(" ");
+      statusLine.textContent = `狀態：${phaseLabel} ｜ ${getModeLabel(mode)} ｜ ${slotSummary}`;
       if (audioHint) {
         audioHint.style.display = st.audioUnlocked ? "none" : "block";
       }
@@ -3199,8 +3456,10 @@
           if (exiting || !st) return;
           latestControllerLobbyState = st;
           syncRemoteModalUI();
-          const otherConnected = player === 1 ? Boolean(st.p2Connected) : Boolean(st.p1Connected);
-          const canSwap = st.mode === "2p" && st.phase === "lobby" && !otherConnected;
+          const allowed = getAllowedPlayers(st.mode);
+          const connMap = st.connectedSlots || { 1: Boolean(st.p1Connected), 2: Boolean(st.p2Connected), 3: false, 4: false };
+          const openOthers = allowed.filter((p) => p !== player && !connMap[p]);
+          const canSwap = allowed.length > 1 && st.phase === "lobby" && openOthers.length > 0;
           btnSwap.style.display = canSwap ? "inline-block" : "none";
         },
         onLatency(oneWayMs, connType) {
@@ -3301,7 +3560,13 @@
 
       btnSwap.onclick = () => {
         if (ui.isLocked() || exiting) return;
-        const targetPlayer = player === 1 ? 2 : 1;
+        const st = latestControllerLobbyState || {};
+        const allowed = getAllowedPlayers(st.mode);
+        const connMap = st.connectedSlots || { 1: Boolean(st.p1Connected), 2: Boolean(st.p2Connected), 3: false, 4: false };
+        const openOthers = allowed.filter((p) => p !== player && !connMap[p]);
+        if (openOthers.length === 0) return;
+        const nextHigher = openOthers.find((p) => p > player);
+        const targetPlayer = nextHigher || openOthers[0];
         ui.releaseAllKeys();
         controller.leave();
         activeController = null;
@@ -3376,10 +3641,12 @@
       const digitEls = Array.from(document.querySelectorAll("#lobby-digits .lobby-digit"));
       const numpadEl = document.getElementById("lobby-numpad");
       const msgEl = document.getElementById("lobby-msg");
-      const btnP1 = document.getElementById("btn-pick-p1");
-      const btnP2 = document.getElementById("btn-pick-p2");
-      const stP1 = document.getElementById("pick-p1-state");
-      const stP2 = document.getElementById("pick-p2-state");
+      const slotBtns = {};
+      const slotStates = {};
+      ALL_PLAYERS.forEach((p) => {
+        slotBtns[p] = document.getElementById(`btn-pick-p${p}`);
+        slotStates[p] = document.getElementById(`pick-p${p}-state`);
+      });
 
       let roomCode = (initialRoom || "").replace(/\D/g, "").slice(0, 4);
 
@@ -3393,12 +3660,15 @@
       }
 
       function resetSlots(text) {
-        btnP1.disabled = true;
-        btnP2.disabled = true;
-        btnP1.classList.remove("open");
-        btnP2.classList.remove("open");
-        stP1.textContent = text;
-        stP2.textContent = text;
+        ALL_PLAYERS.forEach((p) => {
+          const btn = slotBtns[p];
+          const st = slotStates[p];
+          if (!btn || !st) return;
+          btn.style.display = p <= 2 ? "flex" : "none";
+          btn.disabled = true;
+          btn.classList.remove("open");
+          st.textContent = text;
+        });
       }
 
       function checkRoom(code) {
@@ -3416,20 +3686,20 @@
             resetSlots("房間不存在");
             return;
           }
-          const is1pMode = info.mode === "1p";
-          msgEl.textContent = is1pMode
-            ? `房間 ${code}（單人模式）即時空位狀態：`
-            : `房間 ${code} 即時空位狀態（點選空位即可加入）：`;
+          const allowed = getAllowedPlayers(info.mode);
+          msgEl.textContent = `房間 ${code}（${getModeLabel(info.mode)}）即時空位狀態：`;
 
-          const p1Open = info.p1 === "open";
-          btnP1.disabled = !p1Open;
-          btnP1.classList.toggle("open", p1Open);
-          stP1.textContent = p1Open ? "有空位（點擊加入）" : "已佔用";
-
-          const p2Open = !is1pMode && info.p2 === "open";
-          btnP2.disabled = !p2Open;
-          btnP2.classList.toggle("open", p2Open);
-          stP2.textContent = is1pMode ? "單人模式未開放" : (p2Open ? "有空位（點擊加入）" : "已佔用");
+          ALL_PLAYERS.forEach((p) => {
+            const btn = slotBtns[p];
+            const st = slotStates[p];
+            if (!btn || !st) return;
+            const active = allowed.includes(p);
+            btn.style.display = active ? "flex" : "none";
+            const isOpen = active && info[`p${p}`] === "open";
+            btn.disabled = !isOpen;
+            btn.classList.toggle("open", isOpen);
+            st.textContent = isOpen ? "有空位（點擊加入）" : "已佔用";
+          });
         });
       }
 
@@ -3496,8 +3766,9 @@
       };
       window.addEventListener("keydown", lobbyKeyHandler);
 
-      btnP1.onclick = () => joinSelected(1);
-      btnP2.onclick = () => joinSelected(2);
+      ALL_PLAYERS.forEach((p) => {
+        if (slotBtns[p]) slotBtns[p].onclick = () => joinSelected(p);
+      });
 
       syncRoomCode();
     }
@@ -3576,7 +3847,7 @@
 
       if (modeParam === "lobby") {
         openLobby(db, laneCount, roomParam || "");
-      } else if (roomParam && (playerParam === "auto" || playerParam === "1" || playerParam === "2")) {
+      } else if (roomParam && (playerParam === "auto" || ["1", "2", "3", "4"].includes(playerParam))) {
         const pref = playerParam === "auto" ? null : Number(playerParam);
         PianoNetwork.resolveAutoSlot(db, roomParam, pref).then((res) => {
           if (res.status === "ok") {
@@ -3595,7 +3866,7 @@
             openLobby(db, laneCount, roomParam, `房間 ${roomParam} 已滿位，請稍候或輸入其他房號`);
           }
         }).catch(() => {
-          if (pref === 1 || pref === 2) {
+          if (pref >= 1 && pref <= 4) {
             startController(db, roomParam, pref, laneCount);
           } else {
             openLobby(db, laneCount, roomParam, "查詢房間時發生錯誤，請手動選擇位置");

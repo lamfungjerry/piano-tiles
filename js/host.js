@@ -28,7 +28,7 @@
 
     const ctrlSyncIntervalMs = ConfigGuard.getConfig("YOUTUBE.CONTROLLER_SYNC_INTERVAL_MS");
 
-    let mode = "1p"; // "1p" | "2p"
+    let mode = "1p"; // "1p" | "2p" | "3p" | "4p"
     let song = null;
     let speedMul = 1.0;
     let speedMode = "fixed"; // "fixed" | "ramp"
@@ -44,7 +44,7 @@
     let lastIntroStep = -1;
     let introEndMs = 0;
     let introStepMs = 500;
-    let playerNames = { 1: "1P", 2: "2P" };
+    let playerNames = { 1: "1P", 2: "2P", 3: "3P", 4: "4P" };
     let players = {};
 
     function getCurrentSongMs() {
@@ -100,7 +100,10 @@
     }
 
     function activePlayerIds() {
-      return mode === "2p" ? [1, 2] : [1];
+      if (mode === "4p") return [1, 2, 3, 4];
+      if (mode === "3p") return [1, 2, 3];
+      if (mode === "2p") return [1, 2];
+      return [1];
     }
 
     function resizeCanvas() {
@@ -312,12 +315,21 @@
         const progress = clampedMs / song.durationMs;
         const remainingSec = Math.max(0, Math.ceil((song.durationMs - clampedMs) / 1000));
         const totalSec = Math.ceil(song.durationMs / 1000);
-        const p1 = players[1];
-        const p2 = players[2];
-        const p1Total = p1 ? (p1.perfect + p1.great + p1.miss) : 0;
-        const p1Acc = p1Total > 0 ? Math.round(((p1.perfect + p1.great * 0.65) / p1Total) * 100) : 100;
-        const p2Total = p2 ? (p2.perfect + p2.great + p2.miss) : 0;
-        const p2Acc = p2Total > 0 ? Math.round(((p2.perfect + p2.great * 0.65) / p2Total) * 100) : 100;
+        const ids = activePlayerIds();
+        const playersSummary = ids.map((p) => {
+          const ps = players[p];
+          const tot = ps ? (ps.perfect + ps.great + ps.miss) : 0;
+          const acc = tot > 0 ? Math.round(((ps.perfect + ps.great * 0.65) / tot) * 100) : 100;
+          return {
+            player: p,
+            score: ps ? ps.score : 0,
+            combo: ps ? ps.combo : 0,
+            maxCombo: ps ? ps.maxCombo : 0,
+            accuracy: acc
+          };
+        });
+        const p1 = playersSummary[0];
+        const p2 = playersSummary[1];
         const curSpeedMul = getEffectiveSpeedMul(songMs);
         const inWarmup = introEndMs > 0 && songMs < introEndMs;
         const introRatio = song.durationMs > 0 ? Math.max(0, Math.min(1, introEndMs / song.durationMs)) : 0;
@@ -326,12 +338,13 @@
           remainingSec,
           totalSec,
           mode,
+          playersSummary,
           p1Score: p1 ? p1.score : 0,
           p1Combo: p1 ? p1.combo : 0,
-          p1Accuracy: p1Acc,
+          p1Accuracy: p1 ? p1.accuracy : 100,
           p2Score: p2 ? p2.score : 0,
           p2Combo: p2 ? p2.combo : 0,
-          p2Accuracy: p2Acc,
+          p2Accuracy: p2 ? p2.accuracy : 100,
           diff: (p1 ? p1.score : 0) - (p2 ? p2.score : 0),
           currentSpeedMul: curSpeedMul,
           speedMode,
@@ -447,7 +460,7 @@
         ctx.fill();
 
         ctx.fillStyle = ps.pressed[i] ? "#0f172a" : "#94a3b8";
-        ctx.font = "700 18px system-ui, sans-serif";
+        ctx.font = stageW < 300 ? "700 14px system-ui, sans-serif" : "700 18px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(String(i + 1), lx + laneW / 2, hitY + (stageH - hitY) * 0.58);
       }
@@ -596,7 +609,7 @@
 
         const lx = x0 + n.lane * laneW;
         const col = LANE_COLORS[n.lane % LANE_COLORS.length];
-        const pad = 5;
+        const pad = stageW < 300 ? 3 : 5;
         const tileW = laneW - pad * 2;
         const isPractice = Boolean(n.isIntro);
 
@@ -683,30 +696,32 @@
       }
 
       // Top HUD inside stage
+      const isCompact = stageW < 300;
       ctx.fillStyle = "rgba(15,23,42,0.82)";
-      ctx.fillRect(x0, 0, stageW, 58);
+      ctx.fillRect(x0, 0, stageW, 56);
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "800 18px system-ui, sans-serif";
-      const statusSuffix = inWarmup ? " · 熱身中" : `${isLeader ? " 👑" : ""}${isFever ? " 🔥" : ""}`;
-      const pLabel = playerNames[ps.player] || `${ps.player}P`;
-      ctx.fillText(`${pLabel}${statusSuffix}`, x0 + 14, 24);
+      ctx.font = isCompact ? "800 14px system-ui, sans-serif" : "800 18px system-ui, sans-serif";
+      const statusSuffix = inWarmup ? " · 熱身" : `${isLeader ? " 👑" : ""}${isFever ? " 🔥" : ""}`;
+      const rawLabel = playerNames[ps.player] || `${ps.player}P`;
+      const pLabel = isCompact && rawLabel.length > 9 ? rawLabel.slice(0, 8) + "…" : rawLabel;
+      ctx.fillText(`${pLabel}${statusSuffix}`, x0 + (isCompact ? 8 : 14), 23);
 
       const lat = getLatencyMs ? getLatencyMs(ps.player) : 0;
       ctx.fillStyle = "#94a3b8";
-      ctx.font = "600 12px system-ui, sans-serif";
-      ctx.fillText(`補償 ${lat}ms`, x0 + 14, 44);
+      ctx.font = isCompact ? "600 11px system-ui, sans-serif" : "600 12px system-ui, sans-serif";
+      ctx.fillText(`${lat}ms`, x0 + (isCompact ? 8 : 14), 43);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#38bdf8";
-      ctx.font = "800 24px system-ui, sans-serif";
-      ctx.fillText(String(ps.score), x0 + stageW - 14, 28);
+      ctx.font = isCompact ? "800 19px system-ui, sans-serif" : "800 24px system-ui, sans-serif";
+      ctx.fillText(String(ps.score), x0 + stageW - (isCompact ? 8 : 14), 26);
 
       if (ps.combo >= 2) {
         ctx.fillStyle = isFever ? "#facc15" : "#4ade80";
-        ctx.font = "800 13px system-ui, sans-serif";
-        ctx.fillText(`${ps.combo} COMBO${isFever ? " FEVER!" : ""}`, x0 + stageW - 14, 48);
+        ctx.font = isCompact ? "800 11px system-ui, sans-serif" : "800 13px system-ui, sans-serif";
+        ctx.fillText(`${ps.combo} COMBO${isFever && !isCompact ? " FEVER!" : ""}`, x0 + stageW - (isCompact ? 8 : 14), 46);
       }
 
       // Floating judgment popups
@@ -718,7 +733,7 @@
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = pop.color;
-        ctx.font = "900 24px system-ui, sans-serif";
+        ctx.font = isCompact ? "900 18px system-ui, sans-serif" : "900 24px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(pop.text, x0 + stageW / 2, hitY - 64 - yOffset);
         ctx.restore();
@@ -739,26 +754,45 @@
         const stageW = Math.min(540, w - 24);
         const x0 = (w - stageW) / 2;
         drawStageForPlayer(players[1], x0, stageW, h, songMs, false);
-      } else if (centerReserveW > 0 && w > centerReserveW + 320) {
-        const margin = 14;
-        const stageW = Math.min(440, (w - centerReserveW - margin * 2) / 2);
-        const totalW = stageW * 2 + centerReserveW;
-        const x1 = (w - totalW) / 2;
-        const x2 = x1 + stageW + centerReserveW;
-        const p1Lead = players[1].score > players[2].score;
-        const p2Lead = players[2].score > players[1].score;
-        drawStageForPlayer(players[1], x1, stageW, h, songMs, p1Lead);
-        drawStageForPlayer(players[2], x2, stageW, h, songMs, p2Lead);
+      } else if (mode === "2p") {
+        if (centerReserveW > 0 && w > centerReserveW + 320) {
+          const margin = 14;
+          const stageW = Math.min(440, (w - centerReserveW - margin * 2) / 2);
+          const totalW = stageW * 2 + centerReserveW;
+          const x1 = (w - totalW) / 2;
+          const x2 = x1 + stageW + centerReserveW;
+          const p1Lead = players[1].score > players[2].score;
+          const p2Lead = players[2].score > players[1].score;
+          drawStageForPlayer(players[1], x1, stageW, h, songMs, p1Lead);
+          drawStageForPlayer(players[2], x2, stageW, h, songMs, p2Lead);
+        } else {
+          const gap = 24;
+          const stageW = Math.min(480, (w - gap * 3) / 2);
+          const totalW = stageW * 2 + gap;
+          const x1 = (w - totalW) / 2;
+          const x2 = x1 + stageW + gap;
+          const p1Lead = players[1].score > players[2].score;
+          const p2Lead = players[2].score > players[1].score;
+          drawStageForPlayer(players[1], x1, stageW, h, songMs, p1Lead);
+          drawStageForPlayer(players[2], x2, stageW, h, songMs, p2Lead);
+        }
       } else {
-        const gap = 24;
-        const stageW = Math.min(480, (w - gap * 3) / 2);
-        const totalW = stageW * 2 + gap;
-        const x1 = (w - totalW) / 2;
-        const x2 = x1 + stageW + gap;
-        const p1Lead = players[1].score > players[2].score;
-        const p2Lead = players[2].score > players[1].score;
-        drawStageForPlayer(players[1], x1, stageW, h, songMs, p1Lead);
-        drawStageForPlayer(players[2], x2, stageW, h, songMs, p2Lead);
+        const ids = activePlayerIds();
+        const gap = ids.length === 4 ? 12 : 18;
+        const stageW = Math.min(400, (w - gap * (ids.length + 1)) / ids.length);
+        const totalW = stageW * ids.length + gap * (ids.length - 1);
+        const startX = (w - totalW) / 2;
+        let topScore = 0;
+        for (let i = 0; i < ids.length; i++) {
+          const sc = players[ids[i]].score;
+          if (sc > topScore) topScore = sc;
+        }
+        for (let i = 0; i < ids.length; i++) {
+          const p = ids[i];
+          const ps = players[p];
+          const isLead = topScore > 0 && ps.score === topScore;
+          drawStageForPlayer(ps, startX + i * (stageW + gap), stageW, h, songMs, isLead);
+        }
       }
 
       if (paused && externalClock) {
@@ -817,14 +851,16 @@
       const pNames = startOpts.playerNames || {};
       playerNames = {
         1: pNames[1] || "1P",
-        2: pNames[2] || "2P"
+        2: pNames[2] || "2P",
+        3: pNames[3] || "3P",
+        4: pNames[4] || "4P"
       };
 
-      players = {
-        1: createPlayerState(1, song.notes, introEndMs)
-      };
-      if (mode === "2p") {
-        players[2] = createPlayerState(2, song.notes, introEndMs);
+      players = {};
+      const ids = activePlayerIds();
+      for (let i = 0; i < ids.length; i++) {
+        const p = ids[i];
+        players[p] = createPlayerState(p, song.notes, introEndMs);
       }
 
       resizeCanvas();

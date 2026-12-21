@@ -1,5 +1,18 @@
 (function () {
   const WEBRTC_FALLBACK_MS = 3500;
+  const ALL_PLAYERS = [1, 2, 3, 4];
+
+  function normalizeMode(mode) {
+    return (mode === "1p" || mode === "2p" || mode === "3p" || mode === "4p") ? mode : "2p";
+  }
+
+  function getAllowedPlayers(mode) {
+    const m = normalizeMode(mode);
+    if (m === "1p") return [1];
+    if (m === "3p") return [1, 2, 3];
+    if (m === "4p") return [1, 2, 3, 4];
+    return [1, 2];
+  }
 
   function tsNow() {
     const d = new Date();
@@ -73,7 +86,9 @@
     const roomRef = db.ref(`${roomsPath}/${roomId}`);
     const slots = {
       1: createEmptySlot(1),
-      2: createEmptySlot(2)
+      2: createEmptySlot(2),
+      3: createEmptySlot(3),
+      4: createEmptySlot(4)
     };
     const joinListeners = [];
 
@@ -487,7 +502,7 @@
 
     const watchdogTimer = setInterval(() => {
       const now = Date.now();
-      [1, 2].forEach((p) => {
+      ALL_PLAYERS.forEach((p) => {
         const slot = slots[p];
         const timeoutMs = slot.transport === "firebase" ? 5000 : 3500;
         if (slot.connected && now - slot.lastSeen > timeoutMs) {
@@ -499,16 +514,18 @@
 
     roomRef.set({
       createdAt: Date.now(),
-      mode: callbacks.initialMode || "2p",
+      mode: normalizeMode(callbacks.initialMode),
       slots: {
         p1: { state: "open" },
-        p2: { state: "open" }
+        p2: { state: "open" },
+        p3: { state: "open" },
+        p4: { state: "open" }
       }
     });
     roomRef.onDisconnect().remove();
     log(1, `ROOM_READY room=${roomId}`);
 
-    [1, 2].forEach((p) => {
+    ALL_PLAYERS.forEach((p) => {
       const joinRef = roomRef.child(`slots/p${p}/join`);
       const handler = (snap) => handleJoin(p, snap.val());
       joinRef.on("value", handler);
@@ -523,7 +540,7 @@
     });
 
     function setRoomMode(mode) {
-      roomRef.child("mode").set(mode || "2p");
+      roomRef.child("mode").set(normalizeMode(mode));
     }
 
     function sendGameEventToPlayer(player, payload) {
@@ -538,8 +555,7 @@
     }
 
     function broadcastGameEvent(payload) {
-      sendGameEventToPlayer(1, payload);
-      sendGameEventToPlayer(2, payload);
+      ALL_PLAYERS.forEach((p) => sendGameEventToPlayer(p, payload));
     }
 
     function sendLobbyStateToPlayer(player, payload) {
@@ -554,8 +570,7 @@
     }
 
     function broadcastLobbyState(payload) {
-      sendLobbyStateToPlayer(1, payload);
-      sendLobbyStateToPlayer(2, payload);
+      ALL_PLAYERS.forEach((p) => sendLobbyStateToPlayer(p, payload));
     }
 
     function kickPlayer(player) {
@@ -575,8 +590,7 @@
       broadcastGameEvent({ t: "host_closed" });
       clearInterval(watchdogTimer);
       joinListeners.forEach(({ ref, handler }) => ref.off("value", handler));
-      teardownSlot(slots[1], false);
-      teardownSlot(slots[2], false);
+      ALL_PLAYERS.forEach((p) => teardownSlot(slots[p], false));
       roomRef.remove();
     }
 
@@ -1019,13 +1033,15 @@
       return { status: "not_found", mode: "2p" };
     }
     const val = snap.val() || {};
-    const mode = val.mode === "1p" ? "1p" : "2p";
+    const mode = normalizeMode(val.mode);
     const slots = val.slots || {};
     const states = {
       1: (slots.p1 && slots.p1.state) || "open",
-      2: (slots.p2 && slots.p2.state) || "open"
+      2: (slots.p2 && slots.p2.state) || "open",
+      3: (slots.p3 && slots.p3.state) || "open",
+      4: (slots.p4 && slots.p4.state) || "open"
     };
-    const allowed = mode === "1p" ? [1] : [1, 2];
+    const allowed = getAllowedPlayers(mode);
     const pref = Number(preferredPlayer);
     if (allowed.includes(pref) && states[pref] === "open") {
       return { status: "ok", player: pref, switched: false, mode };
@@ -1049,21 +1065,25 @@
     const roomRef = db.ref(`${roomsPath}/${roomId}`);
     const handler = (snap) => {
       if (!snap.exists()) {
-        callback({ exists: false, mode: "2p", p1: "unknown", p2: "unknown" });
+        callback({ exists: false, mode: "2p", p1: "unknown", p2: "unknown", p3: "unknown", p4: "unknown" });
         return;
       }
       const val = snap.val() || {};
-      const mode = val.mode === "1p" ? "1p" : "2p";
+      const mode = normalizeMode(val.mode);
       const slots = val.slots || {};
       const p1State = (slots.p1 && slots.p1.state) || "open";
       const p2State = (slots.p2 && slots.p2.state) || "open";
-      callback({ exists: true, mode, p1: p1State, p2: p2State });
+      const p3State = (slots.p3 && slots.p3.state) || "open";
+      const p4State = (slots.p4 && slots.p4.state) || "open";
+      callback({ exists: true, mode, p1: p1State, p2: p2State, p3: p3State, p4: p4State });
     };
     roomRef.on("value", handler);
     return () => roomRef.off("value", handler);
   }
 
   window.PianoNetwork = {
+    ALL_PLAYERS,
+    getAllowedPlayers,
     randomRoomCode,
     createHostSession,
     joinAsController,
