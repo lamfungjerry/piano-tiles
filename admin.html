@@ -412,11 +412,11 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="./config.js?v=4.6.0"></script>
-  <script src="./js/config-guard.js?v=4.6.0"></script>
-  <script src="./js/youtube-sync.js?v=4.6.0"></script>
-  <script src="./js/beat-detector.js?v=4.6.0"></script>
-  <script src="./js/charts.js?v=4.6.0"></script>
+  <script src="./config.js?v=4.6.1"></script>
+  <script src="./js/config-guard.js?v=4.6.1"></script>
+  <script src="./js/youtube-sync.js?v=4.6.1"></script>
+  <script src="./js/beat-detector.js?v=4.6.1"></script>
+  <script src="./js/charts.js?v=4.6.1"></script>
   <script>
     function showFatalScreen(msg) {
       let box = document.getElementById("fatal-error-overlay");
@@ -739,8 +739,40 @@
           return false;
         }
         const song = res.song;
+        const step1Url = inpUrl.value.trim();
+        const step1YtId = PianoYouTube.extractYouTubeId(step1Url);
+        const jsonUrlYtId = PianoYouTube.extractYouTubeId(song.youtubeUrl || "");
+        const jsonYtId = song.youtubeId || jsonUrlYtId || "";
+        if (jsonUrlYtId && song.youtubeId && jsonUrlYtId !== song.youtubeId) {
+          validatedSong = null;
+          btnSaveSong.disabled = true;
+          jsonStatus.className = "status-box err";
+          jsonStatus.textContent = `❌ JSON 內部連結唔一致：youtubeUrl 影片 ID (${jsonUrlYtId}) 同 youtubeId (${song.youtubeId}) 唔同，請修正後再試。`;
+          return false;
+        }
+        if (step1Url) {
+          if (!step1YtId) {
+            validatedSong = null;
+            btnSaveSong.disabled = true;
+            jsonStatus.className = "status-box err";
+            jsonStatus.textContent = "❌ Step 1 嘅 YouTube 連結無效，無法同 JSON 核對。";
+            return false;
+          }
+          if (step1YtId !== jsonYtId) {
+            validatedSong = null;
+            btnSaveSong.disabled = true;
+            jsonStatus.className = "status-box err";
+            jsonStatus.textContent = `❌ 連結唔對！Step 1 影片 ID (${step1YtId}) 同 JSON 內影片 ID (${jsonYtId}) 唔一致！\n請檢查係咪貼錯咗上一首歌嘅 JSON。`;
+            return false;
+          }
+          song.youtubeUrl = step1Url;
+        } else if (jsonYtId) {
+          inpUrl.value = song.youtubeUrl;
+          lastLoadedYtId = jsonYtId;
+          ytIdBadge.textContent = `ID: ${jsonYtId}`;
+          ytIdBadge.className = "badge b-ok";
+        }
         if (editingSongId) song.id = editingSongId;
-        if (inpUrl.value.trim()) song.youtubeUrl = inpUrl.value.trim();
         if (opts && opts.fromPaste) {
           offsetManuallyEdited = false;
           inpOffset.value = String(song.offsetMs || 0);
@@ -965,10 +997,11 @@
         });
         btnSaveSong.disabled = true;
         db.ref(`${songsPath}/${payload.id}`).set(payload).then(() => {
+          if (adminYtClock) adminYtClock.stop();
+          resetEditor();
           jsonStatus.className = "status-box ok";
-          jsonStatus.textContent = `🎉 已儲存《${payload.title}》至 Firebase 歌庫！返回遊戲大廳即刻可以揀嚟玩。`;
-          editingSongId = payload.id;
-          btnSaveSong.disabled = false;
+          jsonStatus.textContent = `🎉 已儲存《${payload.title}》至 Firebase 歌庫！表單已自動清空並切回「新增歌曲」模式，可直接貼入下一首 YouTube 連結。`;
+          if (window.scrollTo) window.scrollTo({ top: 0, behavior: "smooth" });
         }).catch((err) => {
           jsonStatus.className = "status-box err";
           jsonStatus.textContent = "儲存失敗：" + (err && err.message ? err.message : String(err));
